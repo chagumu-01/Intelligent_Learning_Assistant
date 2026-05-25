@@ -1,7 +1,9 @@
 package com.shuxuejia.server;
 
 import com.shuxuejia.service.LearningAssistantService;
+import com.shuxuejia.service.UserService;
 import com.shuxuejia.store.AppStateStore;
+import com.shuxuejia.store.DatabaseConfig;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -121,12 +123,102 @@ public class AppServer {
             }
         });
 
+        // ========== 认证接口 ==========
+
+        // 注册 POST /api/auth/register
+        server.createContext("/api/auth/register", exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 204, null);
+                return;
+            }
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeMethodNotAllowed(exchange);
+                return;
+            }
+            Map<String, Object> body = readBodyMap(exchange);
+            String username = (String) body.getOrDefault("username", "");
+            String password = (String) body.getOrDefault("password", "");
+            String email = (String) body.getOrDefault("email", "");
+            Map<String, Object> result = UserService.register(username, password, email);
+            int status = Boolean.TRUE.equals(result.get("success")) ? 200 : 400;
+            writeJson(exchange, status, result);
+        });
+
+        // 登录 POST /api/auth/login
+        server.createContext("/api/auth/login", exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 204, null);
+                return;
+            }
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeMethodNotAllowed(exchange);
+                return;
+            }
+            Map<String, Object> body = readBodyMap(exchange);
+            String username = (String) body.getOrDefault("username", "");
+            String password = (String) body.getOrDefault("password", "");
+            Map<String, Object> result = UserService.login(username, password);
+            int status = Boolean.TRUE.equals(result.get("success")) ? 200 : 401;
+            writeJson(exchange, status, result);
+        });
+
+        // 获取当前用户 GET /api/auth/me
+        server.createContext("/api/auth/me", exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 204, null);
+                return;
+            }
+            if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeMethodNotAllowed(exchange);
+                return;
+            }
+            String token = getAuthToken(exchange);
+            Map<String, Object> user = UserService.validateToken(token);
+            if (user != null) {
+                writeJson(exchange, 200, user);
+            } else {
+                Map<String, Object> err = new HashMap<>();
+                err.put("success", false);
+                err.put("message", "未登录或登录已过期");
+                writeJson(exchange, 401, err);
+            }
+        });
+
+        // 登出 POST /api/auth/logout
+        server.createContext("/api/auth/logout", exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 204, null);
+                return;
+            }
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeMethodNotAllowed(exchange);
+                return;
+            }
+            String token = getAuthToken(exchange);
+            UserService.logout(token);
+            Map<String, Object> result = new HashMap<>();
+            result.put("success", true);
+            result.put("message", "已退出登录");
+            writeJson(exchange, 200, result);
+        });
+
         // Static files
         server.createContext("/", new StaticHandler());
         server.setExecutor(Executors.newCachedThreadPool());
     }
 
     public void start() {
+        // 初始化数据库连接和用户表
+        System.out.println("[启动] 正在连接数据库...");
+        if (DatabaseConfig.testConnection()) {
+            UserService.initTables();
+            System.out.println("[启动] " + DatabaseConfig.info());
+        } else {
+            System.out.println("[启动] 警告：MySQL 数据库不可用，登录/注册功能将无法使用");
+            System.out.println("[启动] 请确保 MySQL 已启动，并已创建数据库 learning_assistant");
+            System.out.println("[启动] 配置方式：设置环境变量 DB_HOST、DB_PORT、DB_NAME、DB_USER、DB_PASSWORD");
+        }
+
         server.start();
         System.out.println("===========================================");
         System.out.println("  基于AI的智能学习助手  v1.0");
@@ -176,6 +268,15 @@ public class AppServer {
         Map<String, Object> payload = new HashMap<>();
         payload.put("error", "Method not allowed");
         writeJson(exchange, 405, payload);
+    }
+
+    /** 从请求头中提取 Bearer Token */
+    private static String getAuthToken(HttpExchange exchange) {
+        String auth = exchange.getRequestHeaders().getFirst("Authorization");
+        if (auth != null && auth.startsWith("Bearer ")) {
+            return auth.substring(7);
+        }
+        return null;
     }
 
     private static class StaticHandler implements HttpHandler {

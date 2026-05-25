@@ -2,6 +2,17 @@ const { createApp, ref, reactive, computed, watch, nextTick, onMounted } = Vue;
 
 const app = createApp({
     setup() {
+        /* ========== Auth State ========== */
+        const isLoggedIn = ref(false);
+        const authPage = ref('login');
+        const authUsername = ref('');
+        const authPassword = ref('');
+        const authPasswordConfirm = ref('');
+        const authEmail = ref('');
+        const authLoading = ref(false);
+        const authError = ref('');
+        const currentUser = reactive({ id: 0, username: '', email: '' });
+
         /* ========== State ========== */
         const currentPage = ref('home');
         const sidebarCollapsed = ref(false);
@@ -114,16 +125,157 @@ const app = createApp({
 
         const api = async (path, options = {}) => {
             try {
+                const headers = { 'Content-Type': 'application/json' };
+                const token = localStorage.getItem('auth_token');
+                if (token) headers['Authorization'] = 'Bearer ' + token;
                 const res = await fetch(path, {
-                    headers: { 'Content-Type': 'application/json' },
+                    headers,
                     ...options
                 });
+                if (res.status === 401) {
+                    // Token expired, force logout
+                    localStorage.removeItem('auth_token');
+                    isLoggedIn.value = false;
+                    showToast('登录已过期，请重新登录');
+                    throw new Error('Unauthorized');
+                }
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 return await res.json();
             } catch (e) {
-                showToast('请求失败: ' + e.message);
+                if (e.message !== 'Unauthorized') {
+                    showToast('请求失败: ' + e.message);
+                }
                 throw e;
             }
+        };
+
+        /* --- Auth --- */
+        const switchAuth = (page) => {
+            authPage.value = page;
+            authError.value = '';
+            authPassword.value = '';
+            authPasswordConfirm.value = '';
+        };
+
+        const handleLogin = async () => {
+            authError.value = '';
+            if (!authUsername.value.trim()) { authError.value = '请输入用户名'; return; }
+            if (!authPassword.value) { authError.value = '请输入密码'; return; }
+            authLoading.value = true;
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: authUsername.value.trim(),
+                        password: authPassword.value
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    localStorage.setItem('auth_token', data.token);
+                    Object.assign(currentUser, data.user);
+                    isLoggedIn.value = true;
+                    authPassword.value = '';
+                    showToast('登录成功，欢迎回来！');
+                    loadDashboard();
+                    loadProfileData();
+                } else {
+                    authError.value = data.message || '登录失败';
+                }
+            } catch (e) {
+                authError.value = '网络错误，请稍后重试';
+            } finally {
+                authLoading.value = false;
+            }
+        };
+
+        const handleRegister = async () => {
+            authError.value = '';
+            if (!authUsername.value.trim() || authUsername.value.trim().length < 2) {
+                authError.value = '用户名至少需要2个字符';
+                return;
+            }
+            if (!authPassword.value || authPassword.value.length < 6) {
+                authError.value = '密码至少需要6个字符';
+                return;
+            }
+            if (authPassword.value !== authPasswordConfirm.value) {
+                authError.value = '两次密码输入不一致';
+                return;
+            }
+            authLoading.value = true;
+            try {
+                const res = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: authUsername.value.trim(),
+                        password: authPassword.value,
+                        email: authEmail.value.trim()
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    localStorage.setItem('auth_token', data.token);
+                    Object.assign(currentUser, data.user);
+                    isLoggedIn.value = true;
+                    authPassword.value = '';
+                    authPasswordConfirm.value = '';
+                    authEmail.value = '';
+                    showToast('注册成功！');
+                    loadDashboard();
+                    loadProfileData();
+                } else {
+                    authError.value = data.message || '注册失败';
+                }
+            } catch (e) {
+                authError.value = '网络错误，请稍后重试';
+            } finally {
+                authLoading.value = false;
+            }
+        };
+
+        const checkAuth = async () => {
+            const token = localStorage.getItem('auth_token');
+            if (!token) { isLoggedIn.value = false; return; }
+            try {
+                const res = await fetch('/api/auth/me', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    Object.assign(currentUser, data);
+                    isLoggedIn.value = true;
+                } else {
+                    localStorage.removeItem('auth_token');
+                    isLoggedIn.value = false;
+                }
+            } catch (e) {
+                // Network error - still allow user to proceed if token exists locally
+                // but they were logged in before
+                isLoggedIn.value = false;
+            }
+        };
+
+        const handleLogout = async () => {
+            const token = localStorage.getItem('auth_token');
+            if (token) {
+                try {
+                    await fetch('/api/auth/logout', {
+                        method: 'POST',
+                        headers: { 'Authorization': 'Bearer ' + token }
+                    });
+                } catch (e) { /* silent */ }
+            }
+            localStorage.removeItem('auth_token');
+            isLoggedIn.value = false;
+            authPage.value = 'login';
+            authUsername.value = '';
+            authPassword.value = '';
+            authPasswordConfirm.value = '';
+            authEmail.value = '';
+            showToast('已退出登录');
         };
 
         /* --- Dashboard --- */
@@ -587,10 +739,11 @@ const app = createApp({
 
         /* ========== Lifecycle ========== */
         onMounted(async () => {
+            await checkAuth();
+            if (!isLoggedIn.value) return;
             await loadDashboard();
             await loadProfileData();
             initVoice();
-            // Apply saved theme on load
             if (profileForm.darkMode) document.body.classList.add('theme-dark');
             else if (profileForm.eyeCareMode) document.body.classList.add('theme-eye-care');
         });
@@ -601,6 +754,11 @@ const app = createApp({
         }, { deep: true });
 
         return {
+            /* Auth */
+            isLoggedIn, authPage, authUsername, authPassword, authPasswordConfirm, authEmail,
+            authLoading, authError, currentUser,
+            switchAuth, handleLogin, handleRegister, handleLogout,
+            /* App */
             currentPage, sidebarCollapsed, greeting, dailyTip, toast, navItems,
             dashboard, health, profile, profileForm,
             solveInputType, solveSubject, solveStyle, solveQuestion, solveIsCorrect, solveAddMistake, solving, solveResult,

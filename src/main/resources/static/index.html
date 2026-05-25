@@ -10,6 +10,104 @@
 </head>
 <body>
 <div id="app">
+    <!-- ========== 登录 / 注册 视图 ========== -->
+    <div v-if="!isLoggedIn" class="auth-container">
+        <div class="auth-card">
+            <!-- 登录表单 -->
+            <div v-if="authPage === 'login'" class="auth-form">
+                <div class="auth-logo">
+                    <span class="auth-logo-icon">📚</span>
+                    <h1>智能学习助手</h1>
+                    <p>AI Learning Assistant</p>
+                </div>
+                <h2>登录账号</h2>
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" v-model="authUsername" placeholder="请输入用户名"
+                           @keydown.enter="handleLogin" autocomplete="username">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" v-model="authPassword" placeholder="请输入密码"
+                           @keydown.enter="handleLogin" autocomplete="current-password">
+                </div>
+                <div class="auth-error" v-if="authError">{{ authError }}</div>
+                <button class="btn primary large auth-btn" @click="handleLogin" :disabled="authLoading">
+                    {{ authLoading ? '登录中...' : '登 录' }}
+                </button>
+                <p class="auth-switch">
+                    还没有账号？
+                    <a href="#" @click.prevent="switchAuth('register')">立即注册</a>
+                </p>
+            </div>
+
+            <!-- 注册表单 -->
+            <div v-if="authPage === 'register'" class="auth-form">
+                <div class="auth-logo">
+                    <span class="auth-logo-icon">📚</span>
+                    <h1>智能学习助手</h1>
+                    <p>AI Learning Assistant</p>
+                </div>
+                <h2>注册新账号</h2>
+                <div class="form-group">
+                    <label>用户名 <span class="required">*</span></label>
+                    <input type="text" v-model="authUsername" placeholder="2-50个字符"
+                           @keydown.enter="handleRegister">
+                </div>
+                <div class="form-group">
+                    <label>邮箱 <span class="optional">(选填)</span></label>
+                    <input type="email" v-model="authEmail" placeholder="example@mail.com"
+                           @keydown.enter="handleRegister">
+                </div>
+                <div class="form-group">
+                    <label>密码 <span class="required">*</span></label>
+                    <input type="password" v-model="authPassword" placeholder="至少6个字符"
+                           @keydown.enter="handleRegister">
+                </div>
+                <div class="form-group">
+                    <label>确认密码 <span class="required">*</span></label>
+                    <input type="password" v-model="authPasswordConfirm" placeholder="再次输入密码"
+                           @keydown.enter="handleRegister">
+                </div>
+                <div class="auth-error" v-if="authError">{{ authError }}</div>
+                <button class="btn primary large auth-btn" @click="handleRegister" :disabled="authLoading">
+                    {{ authLoading ? '注册中...' : '注 册' }}
+                </button>
+                <p class="auth-switch">
+                    已有账号？
+                    <a href="#" @click.prevent="switchAuth('login')">立即登录</a>
+                </p>
+            </div>
+        </div>
+
+        <!-- 特性展示 -->
+        <div class="auth-features">
+            <div class="auth-feature-item">
+                <span class="feat-icon">💡</span>
+                <div>
+                    <strong>AI 智能解题</strong>
+                    <p>拍照、语音、文字三模式输入</p>
+                </div>
+            </div>
+            <div class="auth-feature-item">
+                <span class="feat-icon">📝</span>
+                <div>
+                    <strong>文本智能摘要</strong>
+                    <p>极简 / 标准 / 详细三版本输出</p>
+                </div>
+            </div>
+            <div class="auth-feature-item">
+                <span class="feat-icon">📊</span>
+                <div>
+                    <strong>学习报告与分析</strong>
+                    <p>掌握度 + 错题热力图 + 学习计划</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 主应用（登录后显示） ========== -->
+    <template v-if="isLoggedIn">
     <!-- Sidebar -->
     <aside class="sidebar" :class="{ collapsed: sidebarCollapsed }">
         <div class="sidebar-brand">
@@ -33,6 +131,11 @@
                 <div class="tip-label">💡 今日学习建议</div>
                 <p>{{ dailyTip }}</p>
             </div>
+            <div class="sidebar-user">
+                <span class="user-avatar">👤</span>
+                <span class="user-name">{{ currentUser.username }}</span>
+            </div>
+            <button class="btn ghost sidebar-logout" @click="handleLogout">🚪 退出登录</button>
         </div>
     </aside>
 
@@ -585,6 +688,7 @@
         <!-- Toast Notification -->
         <div class="toast" v-if="toast.show">{{ toast.message }}</div>
     </main>
+    </template>
 </div>
 
 <script src="app.js"></script>
