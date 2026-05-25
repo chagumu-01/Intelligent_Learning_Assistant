@@ -30,6 +30,37 @@ const app = createApp({
         const dailyTip = ref('每天解决5道题，进步看得见。');
         const toast = reactive({ show: false, message: '' });
 
+        /* ========== Confirm Dialog ========== */
+        const confirmDialog = reactive({
+            show: false,
+            title: '',
+            message: '',
+            confirmText: '确定',
+            cancelText: '取消',
+            type: 'warning', // 'danger' | 'warning' | 'info'
+            resolve: null
+        });
+
+        const showConfirm = (message, title = '操作确认', type = 'warning') => {
+            return new Promise((resolve) => {
+                confirmDialog.resolve = resolve;
+                confirmDialog.title = title;
+                confirmDialog.message = message;
+                confirmDialog.type = type;
+                confirmDialog.show = true;
+            });
+        };
+
+        const handleConfirmOk = () => {
+            confirmDialog.show = false;
+            if (confirmDialog.resolve) confirmDialog.resolve(true);
+        };
+
+        const handleConfirmCancel = () => {
+            confirmDialog.show = false;
+            if (confirmDialog.resolve) confirmDialog.resolve(false);
+        };
+
         const navItems = [
             { id: 'home', icon: '🏠', label: '首页' },
             { id: 'solve', icon: '💡', label: 'AI解题' },
@@ -239,7 +270,7 @@ const app = createApp({
 
         const checkAuth = async () => {
             const token = localStorage.getItem('auth_token');
-            if (!token) { isLoggedIn.value = false; return; }
+            if (!token) { isLoggedIn.value = false; authChecking.value = false; return; }
             try {
                 const res = await fetch('/api/auth/me', {
                     headers: { 'Authorization': 'Bearer ' + token }
@@ -253,13 +284,15 @@ const app = createApp({
                     isLoggedIn.value = false;
                 }
             } catch (e) {
-                // Network error - still allow user to proceed if token exists locally
-                // but they were logged in before
                 isLoggedIn.value = false;
+            } finally {
+                authChecking.value = false;
             }
         };
 
         const handleLogout = async () => {
+            const confirmed = await showConfirm('确定要退出登录吗？', '退出确认', 'info');
+            if (!confirmed) return;
             const token = localStorage.getItem('auth_token');
             if (token) {
                 try {
@@ -569,7 +602,8 @@ const app = createApp({
         };
 
         const deleteMistake = async (id) => {
-            if (!confirm('确定删除这道错题吗？')) return;
+            const confirmed = await showConfirm('确定删除这道错题吗？删除后不可恢复。', '删除确认', 'danger');
+            if (!confirmed) return;
             try {
                 await api('/api/mistakes', { method: 'DELETE', body: JSON.stringify({ id }) });
                 showToast('已删除');
@@ -723,8 +757,10 @@ const app = createApp({
         };
 
         const confirmReset = async () => {
-            if (!confirm('确定要清空所有学习记录吗？此操作不可撤销！')) return;
-            if (!confirm('再次确认：将删除所有解题记录、错题本和对话历史。')) return;
+            const confirmed1 = await showConfirm('确定要清空所有学习记录吗？此操作不可撤销！', '清空确认', 'danger');
+            if (!confirmed1) return;
+            const confirmed2 = await showConfirm('再次确认：将删除所有解题记录、错题本和对话历史。', '二次确认', 'danger');
+            if (!confirmed2) return;
             try {
                 await api('/api/reset', { method: 'POST' });
                 showToast('所有记录已清空');
@@ -754,10 +790,10 @@ const app = createApp({
         return {
             /* Auth */
             isLoggedIn, authPage, authUsername, authPassword, authPasswordConfirm, authEmail,
-            authLoading, authError, currentUser,
+            authChecking, authLoading, authError, currentUser,
             switchAuth, handleLogin, handleRegister, handleLogout,
             /* App */
-            currentPage, sidebarCollapsed, greeting, dailyTip, toast, navItems,
+            currentPage, sidebarCollapsed, greeting, dailyTip, toast, confirmDialog, handleConfirmOk, handleConfirmCancel, navItems,
             dashboard, health, profile, profileForm,
             solveInputType, solveSubject, solveStyle, solveQuestion, solveIsCorrect, solveAddMistake, solving, solveResult,
             quickSubject, quickQuestion,

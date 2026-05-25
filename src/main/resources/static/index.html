@@ -10,8 +10,13 @@
 </head>
 <body>
 <div id="app">
+    <!-- ========== 加载中 ========== -->
+    <div v-if="authChecking" class="app-loading">
+        <div class="loading-spinner"></div>
+        <p>加载中...</p>
+    </div>
     <!-- ========== 登录 / 注册 视图 ========== -->
-    <div v-if="!isLoggedIn" class="auth-container">
+    <div v-if="!isLoggedIn && !authChecking" class="auth-container">
         <div class="auth-card">
             <!-- 登录表单 -->
             <div v-if="authPage === 'login'" class="auth-form">
@@ -677,6 +682,25 @@
 
         <!-- Toast Notification -->
         <div class="toast" v-if="toast.show">{{ toast.message }}</div>
+
+        <!-- Confirm Dialog -->
+        <Teleport to="body">
+            <div class="confirm-overlay" v-if="confirmDialog.show" @click.self="handleConfirmCancel">
+                <div class="confirm-dialog" :class="'confirm-' + confirmDialog.type">
+                    <div class="confirm-icon">
+                        <span v-if="confirmDialog.type === 'danger'">⚠️</span>
+                        <span v-else-if="confirmDialog.type === 'warning'">🔔</span>
+                        <span v-else>ℹ️</span>
+                    </div>
+                    <h3 class="confirm-title">{{ confirmDialog.title }}</h3>
+                    <p class="confirm-message">{{ confirmDialog.message }}</p>
+                    <div class="confirm-actions">
+                        <button class="btn ghost confirm-cancel" @click="handleConfirmCancel">{{ confirmDialog.cancelText }}</button>
+                        <button class="btn confirm-ok" :class="confirmDialog.type === 'danger' ? 'danger' : 'primary'" @click="handleConfirmOk">{{ confirmDialog.confirmText }}</button>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
     </main>
     </template>
 </div>
