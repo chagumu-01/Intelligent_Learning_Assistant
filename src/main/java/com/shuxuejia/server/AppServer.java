@@ -1,0 +1,235 @@
+package com.shuxuejia.server;
+
+import com.shuxuejia.service.LearningAssistantService;
+import com.shuxuejia.store.AppStateStore;
+import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.Executors;
+
+public class AppServer {
+    private final HttpServer server;
+
+    public AppServer(int port) throws IOException {
+        this.server = HttpServer.create(new InetSocketAddress(port), 0);
+        AppStateStore store = new AppStateStore();
+        LearningAssistantService service = new LearningAssistantService(store);
+
+        // Health check
+        server.createContext("/api/health", exchange -> writeJson(exchange, 200, service.health()));
+
+        // Dashboard
+        server.createContext("/api/dashboard", exchange -> writeJson(exchange, 200, service.dashboard()));
+
+        // Learning report
+        server.createContext("/api/report", exchange -> writeJson(exchange, 200, service.report()));
+
+        // History
+        server.createContext("/api/history", exchange -> writeJson(exchange, 200, service.history()));
+
+        // Profile (GET/POST)
+        server.createContext("/api/profile", exchange -> {
+            if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, service.getProfile());
+            } else if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, service.saveProfile(readBodyMap(exchange)));
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        // AI Solve (POST)
+        server.createContext("/api/solve", exchange -> {
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, service.solve(readBodyMap(exchange)));
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        // Text Summary (POST)
+        server.createContext("/api/summaries", exchange -> {
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, service.summarize(readBodyMap(exchange)));
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        // Learning Plan (POST)
+        server.createContext("/api/plan", exchange -> {
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, service.generatePlan(readBodyMap(exchange)));
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        // Mistakes (GET/POST/DELETE)
+        server.createContext("/api/mistakes", exchange -> {
+            String method = exchange.getRequestMethod();
+            if ("GET".equalsIgnoreCase(method)) {
+                writeJson(exchange, 200, service.listMistakes());
+            } else if ("POST".equalsIgnoreCase(method)) {
+                writeJson(exchange, 200, service.saveMistake(readBodyMap(exchange)));
+            } else if ("DELETE".equalsIgnoreCase(method)) {
+                String path = exchange.getRequestURI().getPath();
+                String[] parts = path.split("/");
+                String id = parts.length > 3 ? parts[3] : "";
+                writeJson(exchange, 200, service.deleteMistake(id));
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        // Reset records (POST)
+        server.createContext("/api/reset", exchange -> {
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, service.resetRecords());
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        // AI Chat (POST/GET)
+        server.createContext("/api/chat", exchange -> {
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, service.chat(readBodyMap(exchange)));
+            } else if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, service.getChatHistory());
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        // Mind Map (POST)
+        server.createContext("/api/mindmap", exchange -> {
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, service.generateMindMap(readBodyMap(exchange)));
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        // Static files
+        server.createContext("/", new StaticHandler());
+        server.setExecutor(Executors.newCachedThreadPool());
+    }
+
+    public void start() {
+        server.start();
+        System.out.println("===========================================");
+        System.out.println("  基于AI的智能学习助手  v1.0");
+        System.out.println("  http://localhost:8080");
+        System.out.println("  AI API: 设置环境变量 AI_API_KEY 启用AI能力");
+        System.out.println("===========================================");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> readBodyMap(HttpExchange exchange) throws IOException {
+        String body = readBody(exchange);
+        if (body.trim().isEmpty()) return new HashMap<>();
+        Object parsed = JsonUtils.parse(body);
+        if (parsed instanceof Map) return (Map<String, Object>) parsed;
+        return new HashMap<>();
+    }
+
+    private static String readBody(HttpExchange exchange) throws IOException {
+        try (InputStream in = exchange.getRequestBody();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void writeJson(HttpExchange exchange, int status, Object data) throws IOException {
+        Headers headers = exchange.getResponseHeaders();
+        headers.set("Content-Type", "application/json; charset=UTF-8");
+        headers.set("Access-Control-Allow-Origin", "*");
+        headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+        headers.set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+        headers.set("Cache-Control", "no-cache");
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+        byte[] bytes = JsonUtils.stringify(data).getBytes(StandardCharsets.UTF_8);
+        exchange.sendResponseHeaders(status, bytes.length);
+        try (OutputStream os = exchange.getResponseBody()) {
+            os.write(bytes);
+        }
+    }
+
+    private static void writeMethodNotAllowed(HttpExchange exchange) throws IOException {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("error", "Method not allowed");
+        writeJson(exchange, 405, payload);
+    }
+
+    private static class StaticHandler implements HttpHandler {
+        public void handle(HttpExchange exchange) throws IOException {
+            String path = exchange.getRequestURI().getPath();
+            if (path == null || "/".equals(path)) path = "/index.html";
+
+            String resourcePath = "static" + path;
+            try (InputStream in = AppServer.class.getClassLoader().getResourceAsStream(resourcePath)) {
+                if (in == null) {
+                    String msg = "{\"error\":\"404 Not Found\",\"path\":\"" + path + "\"}";
+                    byte[] notFound = msg.getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+                    exchange.sendResponseHeaders(404, notFound.length);
+                    try (OutputStream os = exchange.getResponseBody()) {
+                        os.write(notFound);
+                    }
+                    return;
+                }
+                byte[] bytes = toBytes(in);
+                Headers headers = exchange.getResponseHeaders();
+                String contentType = getMimeType(resourcePath);
+                headers.set("Content-Type", contentType);
+                headers.set("Cache-Control", "no-cache");
+                exchange.sendResponseHeaders(200, bytes.length);
+                try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(bytes);
+                }
+            }
+        }
+
+        private byte[] toBytes(InputStream in) throws IOException {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+            return out.toByteArray();
+        }
+
+        private String getMimeType(String path) {
+            String lower = path.toLowerCase();
+            if (lower.endsWith(".html") || lower.endsWith(".htm")) return "text/html; charset=UTF-8";
+            if (lower.endsWith(".css")) return "text/css; charset=UTF-8";
+            if (lower.endsWith(".js")) return "application/javascript; charset=UTF-8";
+            if (lower.endsWith(".json")) return "application/json; charset=UTF-8";
+            if (lower.endsWith(".png")) return "image/png";
+            if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+            if (lower.endsWith(".gif")) return "image/gif";
+            if (lower.endsWith(".svg")) return "image/svg+xml";
+            if (lower.endsWith(".ico")) return "image/x-icon";
+            if (lower.endsWith(".woff2")) return "font/woff2";
+            if (lower.endsWith(".woff")) return "font/woff";
+            if (lower.endsWith(".ttf")) return "font/ttf";
+            return "application/octet-stream";
+        }
+    }
+}

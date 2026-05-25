@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能学习助手 - AI驱动的学习平台</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://unpkg.com/vue@3.4.21/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div id="app">
+    <!-- Sidebar -->
+    <aside class="sidebar" :class="{ collapsed: sidebarCollapsed }">
+        <div class="sidebar-brand">
+            <div class="brand-icon">📚</div>
+            <div class="brand-text" v-show="!sidebarCollapsed">
+                <h2>智能学习助手</h2>
+                <small>AI Learning Assistant</small>
+            </div>
+            <button class="sidebar-toggle" @click="sidebarCollapsed = !sidebarCollapsed">☰</button>
+        </div>
+        <nav class="sidebar-nav">
+            <a v-for="item in navItems" :key="item.id"
+               :class="{ active: currentPage === item.id }"
+               @click.prevent="navigate(item.id)">
+                <span class="nav-icon">{{ item.icon }}</span>
+                <span class="nav-label" v-show="!sidebarCollapsed">{{ item.label }}</span>
+            </a>
+        </nav>
+        <div class="sidebar-footer" v-show="!sidebarCollapsed">
+            <div class="daily-tip">
+                <div class="tip-label">💡 今日学习建议</div>
+                <p>{{ dailyTip }}</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Home Page -->
+        <section v-if="currentPage === 'home'" class="page page-home">
+            <div class="page-header">
+                <h1>学习仪表盘</h1>
+                <p class="page-subtitle">{{ greeting }}，{{ profile.name }}</p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card" v-for="card in dashboard.cards" :key="card.title">
+                    <div class="stat-icon">{{ getStatIcon(card.title) }}</div>
+                    <div class="stat-body">
+                        <div class="stat-value">{{ card.value }}</div>
+                        <div class="stat-title">{{ card.title }}</div>
+                    </div>
+                    <div class="stat-desc">{{ card.description }}</div>
+                </div>
+            </div>
+
+            <div class="home-grid">
+                <div class="home-card quick-ask">
+                    <h3>⚡ 快速提问</h3>
+                    <div class="quick-form">
+                        <select v-model="quickSubject">
+                            <option value="数学">数学</option>
+                            <option value="物理">物理</option>
+                            <option value="化学">化学</option>
+                        </select>
+                        <textarea v-model="quickQuestion" placeholder="输入你的题目，AI帮你解答..." rows="2"
+                                  @keydown.ctrl.enter="quickSolve"></textarea>
+                        <button class="btn primary" @click="quickSolve">AI解题</button>
+                    </div>
+                </div>
+
+                <div class="home-card shortcuts">
+                    <h3>🚀 快捷入口</h3>
+                    <div class="shortcut-grid">
+                        <button v-for="act in dashboard.quickActions" :key="act"
+                                class="btn shortcut-btn"
+                                @click="navigate(act === 'AI解题' ? 'solve' : act === '文本摘要' ? 'summary' : act === '错题本' ? 'mistakes' : 'report')">
+                            {{ getActionIcon(act) }} {{ act }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="home-grid">
+                <div class="home-card recent">
+                    <h3>📋 最近活动</h3>
+                    <div class="activity-list" v-if="dashboard.recentActivity && dashboard.recentActivity.length">
+                        <div class="activity-item" v-for="act in dashboard.recentActivity" :key="act.createdAt">
+                            <span class="act-badge" :class="'badge-' + act.type">{{ act.type }}</span>
+                            <span class="act-text">{{ act.title }}</span>
+                            <span class="act-time">{{ act.createdAt }}</span>
+                        </div>
+                    </div>
+                    <div class="empty-hint" v-else>暂无活动记录，开始你的学习之旅吧！</div>
+                </div>
+
+                <div class="home-card tips">
+                    <h3>🎯 专注建议</h3>
+                    <ul class="tips-list">
+                        <li v-for="tip in dashboard.focusTips" :key="tip">{{ tip }}</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- AI Solve Page -->
+        <section v-if="currentPage === 'solve'" class="page page-solve">
+            <div class="page-header">
+                <h1>AI 智能解题</h1>
+                <p class="page-subtitle">支持文字输入、拍照识别、语音提问</p>
+            </div>
+
+            <div class="solve-input-area">
+                <div class="input-tabs">
+                    <button :class="{ active: solveInputType === 'text' }" @click="solveInputType = 'text'">✏️ 文字输入</button>
+                    <button :class="{ active: solveInputType === 'camera' }" @click="solveInputType = 'camera'">📷 拍照识别</button>
+                    <button :class="{ active: solveInputType === 'voice' }" @click="solveInputType = 'voice'">🎤 语音输入</button>
+                </div>
+
+                <div v-if="solveInputType === 'text'" class="input-panel">
+                    <div class="form-row">
+                        <select v-model="solveSubject">
+                            <option value="数学">📐 数学</option>
+                            <option value="物理">⚛️ 物理</option>
+                            <option value="化学">🧪 化学</option>
+                        </select>
+                        <select v-model="solveStyle">
+                            <option value="标准讲解">标准讲解</option>
+                            <option value="一步一步带做">一步一步带做</option>
+                            <option value="考前速通版">考前速通版</option>
+                        </select>
+                    </div>
+                    <textarea v-model="solveQuestion" placeholder="在此输入题目内容，按 Ctrl+Enter 提交..." rows="5"
+                              @keydown.ctrl.enter="handleSolve"></textarea>
+                    <div class="form-row">
+                        <label class="checkbox-label">
+                            <input type="checkbox" v-model="solveIsCorrect"> 我答对了
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" v-model="solveAddMistake"> 加入错题本
+                        </label>
+                    </div>
+                    <button class="btn primary large" @click="handleSolve" :disabled="solving">
+                        {{ solving ? 'AI思考中...' : '开始解题' }}
+                    </button>
+                </div>
+
+                <div v-if="solveInputType === 'camera'" class="input-panel">
+                    <div class="camera-area">
+                        <input type="file" accept="image/*" @change="handleImageUpload" ref="fileInput" style="display:none">
+                        <div class="camera-preview" v-if="capturedImage">
+                            <img :src="capturedImage" alt="captured">
+                            <button class="btn ghost" @click="capturedImage = null">重新拍照</button>
+                        </div>
+                        <div class="camera-placeholder" v-else>
+                            <div class="camera-icon">📸</div>
+                            <p>点击下方按钮拍照或选择图片</p>
+                            <div class="camera-btns">
+                                <button class="btn primary" @click="$refs.fileInput.click()">选择图片</button>
+                                <button class="btn ghost" @click="startCamera">打开摄像头</button>
+                            </div>
+                            <video ref="videoPreview" autoplay style="display:none"></video>
+                            <canvas ref="canvasPreview" style="display:none"></canvas>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <select v-model="solveSubject">
+                            <option value="数学">📐 数学</option>
+                            <option value="物理">⚛️ 物理</option>
+                            <option value="化学">🧪 化学</option>
+                        </select>
+                    </div>
+                    <p class="hint-text">图片将转为文字后由AI解题</p>
+                    <button class="btn primary large" @click="handleImageSolve" :disabled="solving || !capturedImage">
+                        {{ solving ? '识别中...' : '开始识别并解题' }}
+                    </button>
+                </div>
+
+                <div v-if="solveInputType === 'voice'" class="input-panel">
+                    <div class="voice-area">
+                        <div class="voice-status" :class="{ listening: isListening }">
+                            <div class="voice-icon">{{ isListening ? '🔴' : '🎙️' }}</div>
+                            <p v-if="isListening">正在聆听...</p>
+                            <p v-else>点击按钮开始语音输入</p>
+                        </div>
+                        <div class="voice-text" v-if="voiceText">{{ voiceText }}</div>
+                        <button class="btn primary" @click="toggleVoice" :disabled="!voiceSupported">
+                            {{ isListening ? '停止录音' : '开始录音' }}
+                        </button>
+                        <p v-if="!voiceSupported" class="error-hint">您的浏览器不支持语音识别，请使用Chrome浏览器</p>
+                    </div>
+                    <div class="form-row">
+                        <select v-model="solveSubject">
+                            <option value="数学">📐 数学</option>
+                            <option value="物理">⚛️ 物理</option>
+                            <option value="化学">🧪 化学</option>
+                        </select>
+                    </div>
+                    <button class="btn primary large" @click="handleVoiceSolve" :disabled="solving || !voiceText">
+                        {{ solving ? 'AI思考中...' : '提交语音内容解题' }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Solve Result -->
+            <div v-if="solveResult" class="solve-result">
+                <div class="result-header">
+                    <h2>📝 解题结果</h2>
+                    <div class="result-actions">
+                        <button class="btn ghost" @click="copySolveResult">📋 复制</button>
+                        <button class="btn ghost" @click="solveResult = null">✕ 关闭</button>
+                    </div>
+                </div>
+
+                <div class="result-knowledge" v-if="solveResult.knowledgePoint">
+                    <span class="tag">知识点</span>
+                    <strong>{{ solveResult.knowledgePoint }}</strong>
+                </div>
+
+                <div class="result-section">
+                    <h3>💡 答案</h3>
+                    <div class="result-content">{{ solveResult.answer }}</div>
+                </div>
+
+                <div class="result-section" v-if="solveResult.steps && solveResult.steps.length">
+                    <h3>📋 分步解析</h3>
+                    <ol class="steps-list">
+                        <li v-for="step in solveResult.steps" :key="step">{{ step }}</li>
+                    </ol>
+                </div>
+
+                <div class="result-section" v-if="solveResult.pitfalls && solveResult.pitfalls.length">
+                    <h3>⚠️ 易错提醒</h3>
+                    <div class="tag-list">
+                        <span class="tag warning" v-for="p in solveResult.pitfalls" :key="p">{{ p }}</span>
+                    </div>
+                </div>
+
+                <div class="result-section" v-if="solveResult.similarTraining && solveResult.similarTraining.length">
+                    <h3>🔄 举一反三</h3>
+                    <ul class="similar-list">
+                        <li v-for="s in solveResult.similarTraining" :key="s">{{ s }}</li>
+                    </ul>
+                </div>
+
+                <div class="result-encourage" v-if="solveResult.encouragement">
+                    {{ solveResult.encouragement }}
+                </div>
+
+                <!-- Follow-up Chat -->
+                <div class="followup-section">
+                    <h4>🤔 继续追问</h4>
+                    <div class="chat-messages" v-if="followUpMessages.length">
+                        <div class="chat-msg" v-for="msg in followUpMessages" :key="msg.id"
+                             :class="msg.role === 'user' ? 'msg-user' : 'msg-ai'">
+                            <div class="msg-role">{{ msg.role === 'user' ? '你' : 'AI' }}</div>
+                            <div class="msg-content">{{ msg.content }}</div>
+                        </div>
+                    </div>
+                    <div class="chat-input-row">
+                        <input v-model="followUpText" placeholder="继续提问：为什么这一步？还有其他解法吗？"
+                               @keydown.enter="sendFollowUp">
+                        <button class="btn primary small" @click="sendFollowUp" :disabled="!followUpText.trim()">发送</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Text Summary Page -->
+        <section v-if="currentPage === 'summary'" class="page page-summary">
+            <div class="page-header">
+                <h1>文本智能摘要</h1>
+                <p class="page-subtitle">支持粘贴文本或上传PDF，生成多版本摘要</p>
+            </div>
+
+            <div class="summary-input-area">
+                <div class="form-row">
+                    <select v-model="summarySourceType">
+                        <option value="text">📝 粘贴文本</option>
+                    </select>
+                    <select v-model="summaryLevel">
+                        <option value="simple">极简版（要点提炼）</option>
+                        <option value="standard">标准版（适中篇幅）</option>
+                        <option value="detailed">详细版（完整梳理）</option>
+                    </select>
+                </div>
+                <textarea v-model="summaryText"
+                          placeholder="在此粘贴需要总结的文本内容，支持长文本..."
+                          rows="8"></textarea>
+                <button class="btn primary large" @click="handleSummary" :disabled="summarizing">
+                    {{ summarizing ? '摘要生成中...' : '生成摘要' }}
+                </button>
+            </div>
+
+            <div v-if="summaryResult" class="summary-result">
+                <div class="result-header">
+                    <h2>📊 {{ summaryResult.title || '摘要结果' }}</h2>
+                    <div class="result-actions">
+                        <button class="btn ghost" @click="copySummary('simple')">📋 复制极简版</button>
+                        <button class="btn ghost" @click="copySummary('standard')">📋 复制标准版</button>
+                        <button class="btn ghost" @click="copySummary('detailed')">📋 复制详细版</button>
+                        <button class="btn ghost" @click="exportSummary">💾 导出TXT</button>
+                        <button class="btn ghost" @click="summaryResult = null">✕ 关闭</button>
+                    </div>
+                </div>
+
+                <div class="summary-tabs">
+                    <button :class="{ active: summaryActiveTab === 'simple' }" @click="summaryActiveTab = 'simple'">极简版</button>
+                    <button :class="{ active: summaryActiveTab === 'standard' }" @click="summaryActiveTab = 'standard'">标准版</button>
+                    <button :class="{ active: summaryActiveTab === 'detailed' }" @click="summaryActiveTab = 'detailed'">详细版</button>
+                </div>
+
+                <div class="result-section">
+                    <div class="result-content">{{ summaryResult[summaryActiveTab] || summaryResult.standard || '暂无该版本摘要' }}</div>
+                </div>
+
+                <div class="result-section" v-if="summaryResult.keyPoints && summaryResult.keyPoints.length">
+                    <h3>🔑 关键要点</h3>
+                    <div class="tag-list">
+                        <span class="tag" v-for="kp in summaryResult.keyPoints" :key="kp">{{ kp }}</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Mistakes Page -->
+        <section v-if="currentPage === 'mistakes'" class="page page-mistakes">
+            <div class="page-header">
+                <h1>错题本</h1>
+                <p class="page-subtitle">自动收录解题中的错题，支持手动添加</p>
+            </div>
+
+            <div class="mistakes-toolbar">
+                <div class="filter-row">
+                    <select v-model="mistakeFilterSubject" @change="filterMistakes">
+                        <option value="">全部学科</option>
+                        <option value="数学">数学</option>
+                        <option value="物理">物理</option>
+                        <option value="化学">化学</option>
+                    </select>
+                    <input v-model="mistakeFilterKeyword" placeholder="搜索知识点..." @input="filterMistakes">
+                    <button class="btn primary" @click="showAddMistake = !showAddMistake">
+                        {{ showAddMistake ? '收起表单' : '+ 手动添加错题' }}
+                    </button>
+                </div>
+            </div>
+
+            <div v-if="showAddMistake" class="mistake-add-form">
+                <h3>📝 手动录入错题</h3>
+                <div class="form-row">
+                    <select v-model="newMistake.subject">
+                        <option value="数学">数学</option>
+                        <option value="物理">物理</option>
+                        <option value="化学">化学</option>
+                    </select>
+                    <input v-model="newMistake.knowledgePoint" placeholder="知识点">
+                    <select v-model="newMistake.reason">
+                        <option value="概念不清">概念不清</option>
+                        <option value="计算错误">计算错误</option>
+                        <option value="审题失误">审题失误</option>
+                        <option value="方法错误">方法错误</option>
+                    </select>
+                </div>
+                <textarea v-model="newMistake.question" placeholder="题目内容" rows="3"></textarea>
+                <textarea v-model="newMistake.analysis" placeholder="正确解析" rows="2"></textarea>
+                <button class="btn primary" @click="handleAddMistake">保存错题</button>
+            </div>
+
+            <div class="mistakes-list" v-if="filteredMistakes.length">
+                <div class="mistake-item" v-for="item in filteredMistakes" :key="item.id">
+                    <div class="mistake-header">
+                        <span class="tag">{{ item.subject }}</span>
+                        <span class="tag warning">{{ item.knowledgePoint }}</span>
+                        <span class="tag">{{ item.reason }}</span>
+                        <span class="mistake-source">{{ item.source }}</span>
+                    </div>
+                    <div class="mistake-body">
+                        <p><strong>题目：</strong>{{ item.question }}</p>
+                        <p v-if="item.analysis"><strong>解析：</strong>{{ item.analysis }}</p>
+                    </div>
+                    <div class="mistake-footer">
+                        <span class="mistake-time">{{ item.createdAt }}</span>
+                        <button class="btn ghost small" @click="deleteMistake(item.id)">🗑 删除</button>
+                    </div>
+                </div>
+            </div>
+            <div class="empty-hint" v-else>
+                <p>📭 暂无错题记录</p>
+                <p>解题时标记的错题会自动收录到这里</p>
+            </div>
+
+            <!-- Mistake Analysis -->
+            <div v-if="mistakes.length > 0" class="mistake-analysis">
+                <h3>📈 错题分析</h3>
+                <div class="analysis-grid">
+                    <div class="analysis-card">
+                        <h4>错误原因分布</h4>
+                        <canvas ref="reasonChart" style="max-height:200px"></canvas>
+                    </div>
+                    <div class="analysis-card">
+                        <h4>知识点错误统计</h4>
+                        <canvas ref="topicChart" style="max-height:200px"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Report Page -->
+        <section v-if="currentPage === 'report'" class="page page-report">
+            <div class="page-header">
+                <h1>学习报告</h1>
+                <p class="page-subtitle">学习数据可视化，发现薄弱环节</p>
+            </div>
+
+            <div class="report-overview">
+                <div class="overview-card" v-for="item in report.overview" :key="item.label">
+                    <div class="ov-value">{{ item.value }}<span class="ov-suffix">{{ item.suffix }}</span></div>
+                    <div class="ov-label">{{ item.label }}</div>
+                </div>
+            </div>
+
+            <div class="report-grid">
+                <div class="report-card">
+                    <h3>📊 学科掌握度</h3>
+                    <canvas ref="masteryChart" style="max-height:250px"></canvas>
+                </div>
+
+                <div class="report-card">
+                    <h3>🎯 薄弱点 TOP</h3>
+                    <div class="weakness-list" v-if="report.weaknesses && report.weaknesses.length">
+                        <div class="weakness-item" v-for="w in report.weaknesses" :key="w.label">
+                            <div class="weakness-bar">
+                                <div class="weakness-label">{{ w.label }}</div>
+                                <div class="weakness-fill" :style="{ width: Math.min(w.value * 30, 100) + '%' }"></div>
+                            </div>
+                            <span class="weakness-tag">{{ w.suffix }}</span>
+                        </div>
+                    </div>
+                    <div class="empty-hint" v-else>暂无薄弱点，继续保持！</div>
+                </div>
+            </div>
+
+            <div class="report-grid">
+                <div class="report-card">
+                    <h3>🗺️ 知识点热力图</h3>
+                    <div class="heatmap" v-if="report.heatmapData">
+                        <div class="heatmap-row" v-for="row in report.heatmapData" :key="row.subject">
+                            <div class="heatmap-subject">{{ row.subject }}</div>
+                            <div class="heatmap-cells">
+                                <span class="heatmap-cell" v-for="t in row.topics" :key="t.topic"
+                                      :style="{ backgroundColor: getHeatColor(t.count) }"
+                                      :title="t.topic + ': ' + t.count + '题'">
+                                    {{ t.topic }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="report-card">
+                    <h3>💡 学习建议</h3>
+                    <div class="recommend-list" v-if="report.recommendations && report.recommendations.length">
+                        <div class="recommend-item" v-for="r in report.recommendations" :key="r.title">
+                            <h4>{{ r.title }}</h4>
+                            <p>{{ r.description }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Learning Plan -->
+            <div class="plan-section">
+                <h3>📅 学习计划生成</h3>
+                <div class="plan-form">
+                    <div class="form-row">
+                        <input v-model="planGoal" placeholder="学习目标（如：期末数学冲90+）">
+                        <input v-model="planWeakPoint" placeholder="薄弱知识点（如：二次函数）">
+                        <input v-model="planDays" type="number" placeholder="计划天数" min="3" max="90">
+                    </div>
+                    <button class="btn primary" @click="handleGeneratePlan" :disabled="planGenerating">
+                        {{ planGenerating ? '生成中...' : '生成学习计划' }}
+                    </button>
+                </div>
+
+                <div v-if="currentPlan" class="plan-result">
+                    <h4>📋 {{ currentPlan.goal }}</h4>
+                    <div class="plan-timeline">
+                        <div class="plan-day" v-for="task in currentPlan.tasks" :key="task.day">
+                            <div class="plan-day-header">
+                                <strong>{{ task.day }}</strong>
+                                <span class="tag">{{ task.focus }}</span>
+                            </div>
+                            <p>{{ task.task }}</p>
+                            <small>📎 {{ task.deliverable }}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Profile Page -->
+        <section v-if="currentPage === 'profile'" class="page page-profile">
+            <div class="page-header">
+                <h1>个人中心</h1>
+                <p class="page-subtitle">管理你的学习配置与偏好</p>
+            </div>
+
+            <div class="profile-grid">
+                <div class="profile-card">
+                    <h3>👤 个人资料</h3>
+                    <div class="form-group">
+                        <label>昵称</label>
+                        <input v-model="profileForm.name" placeholder="你的昵称">
+                    </div>
+                    <div class="form-group">
+                        <label>年级</label>
+                        <input v-model="profileForm.grade" placeholder="如：高一">
+                    </div>
+                    <div class="form-group">
+                        <label>学习目标</label>
+                        <input v-model="profileForm.goal" placeholder="如：提升数理化成绩">
+                    </div>
+                    <div class="form-group">
+                        <label>目标考试日期</label>
+                        <input type="date" v-model="profileForm.targetExamDate">
+                    </div>
+                    <div class="form-group">
+                        <label>个人简介</label>
+                        <textarea v-model="profileForm.bio" rows="2" placeholder="一句话介绍自己"></textarea>
+                    </div>
+                    <button class="btn primary" @click="saveProfile">保存资料</button>
+                </div>
+
+                <div class="profile-card">
+                    <h3>🎨 显示设置</h3>
+                    <div class="setting-item">
+                        <div>
+                            <strong>夜间模式</strong>
+                            <small>深色背景，适合夜间学习</small>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" v-model="profileForm.darkMode" @change="applyTheme">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="setting-item">
+                        <div>
+                            <strong>护眼模式</strong>
+                            <small>柔和的暖色调背景</small>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" v-model="profileForm.eyeCareMode" @change="applyTheme">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="profile-card">
+                    <h3>⚙️ AI 设置</h3>
+                    <div class="form-group">
+                        <label>AI 状态</label>
+                        <div class="ai-status">{{ health.aiEnabled ? '✅ 已连接（AI大模型可用）' : '⚠️ 未配置API Key（使用本地规则引擎）' }}</div>
+                        <small>设置环境变量 AI_API_KEY 启用真实AI能力（支持DeepSeek、OpenAI等）</small>
+                    </div>
+                </div>
+
+                <div class="profile-card danger-zone">
+                    <h3>⚠️ 危险操作</h3>
+                    <p>清空所有学习记录、错题本、对话历史。此操作不可撤销。</p>
+                    <button class="btn danger" @click="confirmReset">清空所有记录</button>
+                </div>
+
+                <div class="profile-card about">
+                    <h3>ℹ️ 关于本项目</h3>
+                    <p><strong>基于AI的智能学习助手</strong> v1.0</p>
+                    <p>一个轻量级的AI学习平台，支持智能解题、文本摘要、错题管理、学习报告等功能。</p>
+                    <p>🔒 所有数据仅保存在本地，不上传云端。</p>
+                    <p>📚 学习不设限，每一步都算数。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Toast Notification -->
+        <div class="toast" v-if="toast.show">{{ toast.message }}</div>
+    </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
