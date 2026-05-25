@@ -107,7 +107,7 @@
     </div>
 
     <!-- ========== 主应用（登录后显示） ========== -->
-    <template v-if="isLoggedIn">
+    <template v-if="isLoggedIn && !authChecking">
     <!-- Sidebar -->
     <aside class="sidebar" :class="{ collapsed: sidebarCollapsed }">
         <div class="sidebar-brand">
@@ -645,16 +645,6 @@
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" v-model="profileForm.darkMode" @change="applyTheme">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="setting-item">
-                        <div>
-                            <strong>护眼模式</strong>
-                            <small>柔和的暖色调背景</small>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" v-model="profileForm.eyeCareMode" @change="applyTheme">
                             <span class="toggle-slider"></span>
                         </label>
                     </div>

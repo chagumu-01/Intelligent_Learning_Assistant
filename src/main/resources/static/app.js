@@ -4,6 +4,7 @@ const app = createApp({
     setup() {
         /* ========== Auth State ========== */
         const isLoggedIn = ref(false);
+        const authChecking = ref(true);
         const authPage = ref('login');
         const authUsername = ref('');
         const authPassword = ref('');
@@ -43,8 +44,8 @@ const app = createApp({
         const health = reactive({ aiEnabled: false });
 
         // Profile
-        const profile = reactive({ name: '学习者', grade: '高一', goal: '', targetExamDate: '', bio: '', darkMode: false, eyeCareMode: true });
-        const profileForm = reactive({ name: '', grade: '', goal: '', targetExamDate: '', bio: '', darkMode: false, eyeCareMode: true });
+        const profile = reactive({ name: '学习者', grade: '高一', goal: '', targetExamDate: '', bio: '', darkMode: false });
+        const profileForm = reactive({ name: '', grade: '', goal: '', targetExamDate: '', bio: '', darkMode: false });
 
         // Solve
         const solveInputType = ref('text');
@@ -718,9 +719,7 @@ const app = createApp({
         };
 
         const applyTheme = () => {
-            document.body.classList.remove('theme-dark', 'theme-eye-care');
-            if (profileForm.darkMode) document.body.classList.add('theme-dark');
-            else if (profileForm.eyeCareMode) document.body.classList.add('theme-eye-care');
+            document.body.classList.toggle('theme-dark', profileForm.darkMode);
         };
 
         const confirmReset = async () => {
@@ -745,7 +744,6 @@ const app = createApp({
             await loadProfileData();
             initVoice();
             if (profileForm.darkMode) document.body.classList.add('theme-dark');
-            else if (profileForm.eyeCareMode) document.body.classList.add('theme-eye-care');
         });
 
         // Watch mistakes for chart updates
