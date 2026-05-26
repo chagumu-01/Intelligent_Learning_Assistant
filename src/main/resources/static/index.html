@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>智能学习助手 - AI驱动的学习平台</title>
+    <link rel="icon" type="image/png" href="favicon.png">
     <link rel="stylesheet" href="styles.css">
     <script src="https://unpkg.com/vue@3.4.21/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -667,6 +668,31 @@
 
                 <div class="profile-card">
                     <h3><span v-html="I.palette"></span> 显示设置</h3>
+                    <!-- 字体大小调节 -->
+                    <div class="setting-item">
+                        <div>
+                            <strong>字体大小</strong>
+                            <small>调整界面文字大小：{{ fontSizeLabel }}</small>
+                        </div>
+                        <div class="font-size-control">
+                            <button class="btn ghost small" @click="adjustFontSize(-1)" :disabled="fontSizeLevel <= 1">A-</button>
+                            <input type="range" min="1" max="5" step="1" v-model.number="fontSizeLevel"
+                                   @change="applyFontSize" class="font-size-slider">
+                            <button class="btn ghost small" @click="adjustFontSize(1)" :disabled="fontSizeLevel >= 5">A+</button>
+                        </div>
+                    </div>
+                    <!-- 翻译功能 -->
+                    <div class="setting-item">
+                        <div>
+                            <strong>页面翻译</strong>
+                            <small>{{ translateEnabled ? '已开启英文翻译模式' : '将界面文本翻译为英文' }}</small>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" v-model="translateEnabled" @change="applyTranslation">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <!-- 夜间模式 -->
                     <div class="setting-item">
                         <div>
                             <strong>夜间模式</strong>

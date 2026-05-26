@@ -85,6 +85,10 @@ const app = createApp({
         // Profile
         const profile = reactive({ name: '学习者', grade: '高一', goal: '', targetExamDate: '', bio: '', darkMode: false });
         const profileForm = reactive({ name: '', grade: '', goal: '', targetExamDate: '', bio: '', darkMode: false });
+        const fontSizeLevel = ref(3);
+        const fontSizeLabels = ['特小', '小', '标准', '大', '特大'];
+        const fontSizeLabel = computed(() => fontSizeLabels[fontSizeLevel.value - 1] || '标准');
+        const translateEnabled = ref(false);
 
         // Solve
         const solveInputType = ref('text');
@@ -962,6 +966,116 @@ const app = createApp({
             document.body.classList.toggle('theme-dark', profileForm.darkMode);
         };
 
+        const fontSizeMap = { 1: '0.85', 2: '0.92', 3: '1.0', 4: '1.12', 5: '1.25' };
+        const fontSizeClassMap = { 1: 'zoom-xs', 2: 'zoom-sm', 3: '', 4: 'zoom-lg', 5: 'zoom-xl' };
+        const applyFontSize = () => {
+            // 移除所有旧的缩放class
+            document.body.classList.remove('zoom-xs', 'zoom-sm', 'zoom-lg', 'zoom-xl');
+            // 添加新的缩放class
+            const cls = fontSizeClassMap[fontSizeLevel.value];
+            if (cls) document.body.classList.add(cls);
+            localStorage.setItem('fontSizeLevel', fontSizeLevel.value);
+        };
+
+        const adjustFontSize = (delta) => {
+            const newVal = Math.max(1, Math.min(5, fontSizeLevel.value + delta));
+            if (newVal !== fontSizeLevel.value) {
+                fontSizeLevel.value = newVal;
+                applyFontSize();
+            }
+        };
+
+        // 翻译字典
+        const zhToEn = {
+            // 导航
+            '首页': 'Home', 'AI解题': 'AI Solve', '文本摘要': 'Summary',
+            '错题本': 'Mistakes', '学习报告': 'Report', '个人中心': 'Profile',
+            // 通用
+            '智能学习助手': 'AI Learning Assistant',
+            '生成摘要': 'Generate Summary', '摘要生成中...': 'Generating...', '保存资料': 'Save Profile',
+            '删除': 'Delete', '取消': 'Cancel', '确认': 'Confirm', '关闭': 'Close',
+            '搜索': 'Search', '提交': 'Submit', '发送': 'Send', '编辑': 'Edit',
+            // 个人中心
+            '个人资料': 'Profile Info', '显示设置': 'Display Settings', '夜间模式': 'Dark Mode',
+            '字体大小': 'Font Size', '页面翻译': 'Translation', 'AI 设置': 'AI Settings',
+            '危险操作': 'Danger Zone', '关于': 'About',
+            '昵称': 'Nickname', '年级': 'Grade', '学习目标': 'Learning Goal',
+            '目标考试日期': 'Target Exam Date', '个人简介': 'Bio',
+            '深色背景，适合夜间学习': 'Dark background for night study',
+            '调整界面文字大小': 'Adjust text size',
+            '已开启英文翻译模式': 'English translation is ON',
+            '将界面文本翻译为英文': 'Translate UI to English',
+            '特小': 'XS', '小': 'S', '标准': 'M', '大': 'L', '特大': 'XL',
+            // 文本摘要
+            '粘贴文本': 'Paste Text', '上传PDF': 'Upload PDF',
+            '支持粘贴文本或上传PDF，生成多版本摘要': 'Paste text or upload PDF to generate summaries',
+            '极简版（要点提炼）': 'Brief (Key Points)', '标准版（适中篇幅）': 'Standard',
+            '详细版（完整梳理）': 'Detailed (Full)',
+            '在此粘贴需要总结的文本内容，支持长文本...': 'Paste the text you want to summarize...',
+            '点击或拖拽上传 PDF 文件': 'Click or drag to upload a PDF file',
+            '支持 .pdf 格式，文件将在浏览器本地解析': 'Supports .pdf format, parsed locally in browser',
+            '正在解析PDF文档，请稍候...': 'Parsing PDF, please wait...',
+            '摘要结果': 'Summary Result', '复制': 'Copy', '导出TXT': 'Export TXT',
+            '关键要点': 'Key Points', '暂无该版本内容': 'No content available',
+            '已复制到剪贴板': 'Copied to clipboard', '摘要已导出': 'Summary exported',
+            '请输入需要摘要的文本': 'Please enter text to summarize',
+            'PDF解析失败，请检查文件是否损坏或加密': 'PDF parse failed. Check if file is corrupted or encrypted.',
+            'PDF解析成功，共': 'PDF parsed successfully, ', '页，已提取文本': ' pages, text extracted',
+            '请选择PDF文件': 'Please select a PDF file',
+            // 错题本
+            '自动收录解题中的错题，支持手动添加': 'Auto-collect mistakes from solving, manual add supported',
+            '全部学科': 'All Subjects', '搜索知识点...': 'Search knowledge point...',
+            '+ 手动添加错题': '+ Add Mistake',
+            '题目：': 'Question: ', '解析：': 'Analysis: ',
+            '确定删除这道错题吗？删除后不可恢复。': 'Are you sure? This cannot be undone.',
+            '删除确认': 'Delete Confirmation', '已删除': 'Deleted',
+            // 首页
+            '今日学习建议': "Today's Tips",
+            '做题优先抓概念定义、结论、方法和刷题套路': 'Focus on concepts, conclusions, methods and patterns',
+            '退出登录': 'Logout',
+            // 登录
+            '登录账号': 'Sign In', '注册账号': 'Sign Up', '用户名': 'Username',
+            '密码': 'Password', '确认密码': 'Confirm Password', '邮箱': 'Email',
+            '登录': 'Login', '注册': 'Register', '没有账号？立即注册': 'No account? Sign up',
+            '已有账号？去登录': 'Have an account? Sign in',
+            // 通用提示
+            '加载中...': 'Loading...', '资料已保存': 'Profile saved',
+        };
+        let originalTexts = null;
+
+        const applyTranslation = () => {
+            const appEl = document.getElementById('app');
+            if (!appEl) return;
+            if (translateEnabled.value) {
+                // 备份原始文本并翻译
+                if (!originalTexts) {
+                    originalTexts = [];
+                    const walker = document.createTreeWalker(appEl, NodeFilter.SHOW_TEXT);
+                    while (walker.nextNode()) {
+                        const node = walker.currentNode;
+                        if (node.textContent.trim() && node.parentElement &&
+                            !['SCRIPT','STYLE','INPUT','TEXTAREA'].includes(node.parentElement.tagName)) {
+                            originalTexts.push({ node, original: node.textContent });
+                        }
+                    }
+                }
+                originalTexts.forEach(({ node, original }) => {
+                    const trimmed = original.trim();
+                    node.textContent = zhToEn[trimmed] || original;
+                });
+                document.documentElement.setAttribute('lang', 'en');
+            } else {
+                // 恢复原始文本
+                if (originalTexts) {
+                    originalTexts.forEach(({ node, original }) => {
+                        node.textContent = original;
+                    });
+                }
+                document.documentElement.setAttribute('lang', 'zh-CN');
+            }
+            localStorage.setItem('translateEnabled', translateEnabled.value ? '1' : '0');
+        };
+
         const confirmReset = async () => {
             const confirmed1 = await showConfirm('确定要清空所有学习记录吗？此操作不可撤销！', '清空确认', 'danger');
             if (!confirmed1) return;
@@ -987,6 +1101,15 @@ const app = createApp({
             await initCozeSdk();
             initVoice();
             if (profileForm.darkMode) document.body.classList.add('theme-dark');
+            // 恢复字体大小设置
+            const savedFontSize = localStorage.getItem('fontSizeLevel');
+            if (savedFontSize) { fontSizeLevel.value = parseInt(savedFontSize); applyFontSize(); }
+            // 恢复翻译设置
+            if (localStorage.getItem('translateEnabled') === '1') {
+                translateEnabled.value = true;
+                await nextTick();
+                applyTranslation();
+            }
         });
 
         // Watch for auth view to show 3D scene
@@ -1036,7 +1159,9 @@ const app = createApp({
             copySolveResult,
             loadMistakes, filterMistakes, handleAddMistake, deleteMistake,
             loadReport, getHeatColor, handleGeneratePlan, generateReportAi, reportAiText, reportAiLoading,
-            loadProfileData, saveProfile, applyTheme, confirmReset
+            loadProfileData, saveProfile, applyTheme, confirmReset,
+            fontSizeLevel, fontSizeLabel, translateEnabled,
+            adjustFontSize, applyFontSize, applyTranslation,
         };
     }
 });

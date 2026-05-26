@@ -1368,6 +1368,49 @@ textarea { resize: vertical; min-height: 60px; }
     transform: translateX(20px);
 }
 
+/* Font Size Control */
+.font-size-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.font-size-slider {
+    width: 100px;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+}
+.font-size-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    background: var(--primary);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 0.15s;
+}
+.font-size-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+}
+.font-size-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    background: var(--primary);
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+}
+
+/* Global Zoom Levels (Font Size Adjustment) */
+body.zoom-xs  { zoom: 0.85; }
+body.zoom-sm  { zoom: 0.92; }
+body.zoom-lg  { zoom: 1.12; }
+body.zoom-xl  { zoom: 1.25; }
+
 /* AI Status */
 .ai-status {
     padding: 10px 14px;
