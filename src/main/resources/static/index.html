@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="styles.css">
     <script src="https://unpkg.com/vue@3.4.21/dist/vue.global.prod.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 </head>
 <body>
 <div id="app">
@@ -85,29 +87,9 @@
             </div>
         </div>
 
-        <!-- 特性展示 -->
-        <div class="auth-features">
-            <div class="auth-feature-item">
-                <span class="feat-icon">💡</span>
-                <div>
-                    <strong>AI 智能解题</strong>
-                    <p>拍照、语音、文字三模式输入</p>
-                </div>
-            </div>
-            <div class="auth-feature-item">
-                <span class="feat-icon">📝</span>
-                <div>
-                    <strong>文本智能摘要</strong>
-                    <p>极简 / 标准 / 详细三版本输出</p>
-                </div>
-            </div>
-            <div class="auth-feature-item">
-                <span class="feat-icon">📊</span>
-                <div>
-                    <strong>学习报告与分析</strong>
-                    <p>掌握度 + 错题热力图 + 学习计划</p>
-                </div>
-            </div>
+        <!-- 3D 智慧空间展示 -->
+        <div class="auth-3d-viewer">
+            <div id="auth3d-canvas-container"></div>
         </div>
     </div>
 
@@ -705,6 +687,482 @@
     </template>
 </div>
 
+<script>
+/* ===== 3D AI 智慧空间 - 护眼绿色主题 ===== */
+window.initAuth3DScene = function() {
+    // 清理上一次的动画循环
+    if (window._auth3dAnimId) {
+        cancelAnimationFrame(window._auth3dAnimId);
+        window._auth3dAnimId = null;
+    }
+
+    const container = document.getElementById('auth3d-canvas-container');
+    if (!container) return;
+    // 如果已经有 canvas 子元素，说明已初始化过，先清空
+    if (container.querySelector('canvas')) {
+        container.innerHTML = '';
+    }
+
+    let scene, camera, renderer, controls;
+    let mainGroup, robotGroup, ringMesh, bookGroup, starsParticles;
+    let lightCore, dirLight, ambientLight, spotGlow, frontFillLight;
+    let faceCanvas, faceTexture, faceContext;
+    let leftPageCanvas, leftPageTexture, rightPageCanvas, rightPageTexture;
+    const floatingCubes = [];
+    let clock;
+    let faceInterval;
+
+    const faceList = ['wink', 'smile', 'geek', 'think', 'love'];
+    let activeFace = 'wink';
+
+    const currentMathTopic = {
+        title: "PART I: PROBABILITY & CALCULUS",
+        formula: "∫ f(x) dx = F(b) - F(a)",
+        symbol: "Aa",
+        explainLeft: "1. Fundamental Theorem of Calculus:\nAn elegant bridge between differential and integral.",
+        explainRight: "2. Exploring AI Mathematics:\nPowered by statistical weight matrix mapping."
+    };
+
+    function init() {
+        clock = new THREE.Clock();
+        const rect = container.getBoundingClientRect();
+        const w = rect.width || 560;
+        const h = rect.height || 500;
+
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x1a2e1a, 0.035);
+
+        camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 100);
+        camera.position.set(0, 3.2, 8.5);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 + 0.1;
+        controls.minDistance = 3.0;
+        controls.maxDistance = 12.0;
+
+        mainGroup = new THREE.Group();
+        scene.add(mainGroup);
+
+        robotGroup = new THREE.Group();
+        robotGroup.position.y = 0.7;
+        mainGroup.add(robotGroup);
+
+        createLights();
+        createEnvironment();
+        createDetailedRobot();
+        createFlatBookWithMath();
+        createKnowledgeCubes();
+        setupResize();
+        animateLoop();
+
+        faceInterval = setInterval(triggerRandomFace, 6000);
+    }
+
+    function createLights() {
+        ambientLight = new THREE.AmbientLight(0x2a4a2a, 1.8);
+        scene.add(ambientLight);
+
+        dirLight = new THREE.DirectionalLight(0xffffff, 2.0);
+        dirLight.position.set(5, 8, 4);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        frontFillLight = new THREE.DirectionalLight(0xE8F0E8, 1.6);
+        frontFillLight.position.set(0, 2, 8);
+        scene.add(frontFillLight);
+
+        spotGlow = new THREE.SpotLight(0x5B8C5A, 12, 6, Math.PI / 3, 0.5, 0.8);
+        spotGlow.position.set(0, -1.2, 0);
+        spotGlow.target = robotGroup;
+        scene.add(spotGlow);
+
+        lightCore = new THREE.PointLight(0x6FAF6E, 1.2, 5);
+        lightCore.position.set(0, 0.5, -0.8);
+        scene.add(lightCore);
+    }
+
+    function createEnvironment() {
+        const starCount = 300;
+        const starGeometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(starCount * 3);
+        const colors = new Float32Array(starCount * 3);
+
+        for (let i = 0; i < starCount; i++) {
+            const r = 10 + Math.random() * 15;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos((Math.random() * 2) - 1);
+            positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+            positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+            positions[i * 3 + 2] = r * Math.cos(phi);
+            const mixedColor = new THREE.Color().setHSL(0.28 + Math.random() * 0.1, 0.7, 0.65 + Math.random() * 0.25);
+            colors[i * 3] = mixedColor.r;
+            colors[i * 3 + 1] = mixedColor.g;
+            colors[i * 3 + 2] = mixedColor.b;
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        starGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const starMaterial = new THREE.PointsMaterial({
+            size: 0.13, transparent: true, opacity: 0.85,
+            blending: THREE.AdditiveBlending, vertexColors: true
+        });
+        starsParticles = new THREE.Points(starGeometry, starMaterial);
+        scene.add(starsParticles);
+    }
+
+    function createDetailedRobot() {
+        faceCanvas = document.createElement('canvas');
+        faceCanvas.width = 512; faceCanvas.height = 256;
+        faceContext = faceCanvas.getContext('2d');
+        faceTexture = new THREE.CanvasTexture(faceCanvas);
+        drawRobotFace(activeFace);
+
+        const helmetGeom = new THREE.SphereGeometry(1.2, 40, 40);
+        helmetGeom.scale(1, 1.02, 1.05);
+        const helmetMat = new THREE.MeshPhysicalMaterial({
+            color: 0xfcfcff, roughness: 0.08, metalness: 0.02,
+            clearcoat: 1.0, clearcoatRoughness: 0.05
+        });
+        const helmet = new THREE.Mesh(helmetGeom, helmetMat);
+        helmet.castShadow = true; helmet.receiveShadow = true;
+        robotGroup.add(helmet);
+
+        const visorGeom = new THREE.SphereGeometry(1.205, 32, 32,
+            Math.PI * 0.24, Math.PI * 0.52, Math.PI * 0.39, Math.PI * 0.22);
+        visorGeom.scale(1, 1.02, 1.05);
+        const visorMat = new THREE.MeshPhysicalMaterial({
+            color: 0x051208, roughness: 0.15, metalness: 0.1,
+            clearcoat: 0.8, map: faceTexture, emissive: 0x5B8C5A,
+            emissiveMap: faceTexture, emissiveIntensity: 4.5
+        });
+        const visor = new THREE.Mesh(visorGeom, visorMat);
+        robotGroup.add(visor);
+
+        const headbandGeom = new THREE.TorusGeometry(1.23, 0.05, 12, 48, Math.PI);
+        const headbandMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.2, metalness: 0.1 });
+        const headband = new THREE.Mesh(headbandGeom, headbandMat);
+        robotGroup.add(headband);
+
+        const earGroupL = new THREE.Group();
+        earGroupL.position.set(-1.18, 0.06, 0);
+        const cupGeom = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 32);
+        cupGeom.rotateZ(Math.PI / 2);
+        const cupMat = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.12, clearcoat: 0.6 });
+        earGroupL.add(new THREE.Mesh(cupGeom, cupMat));
+        const ringGlowGeom = new THREE.TorusGeometry(0.2, 0.03, 12, 32);
+        ringGlowGeom.rotateY(Math.PI / 2);
+        const ringGlowMat = new THREE.MeshBasicMaterial({ color: 0x5B8C5A, toneMapped: false });
+        const ringGlow = new THREE.Mesh(ringGlowGeom, ringGlowMat);
+        ringGlow.position.x = -0.11;
+        earGroupL.add(ringGlow);
+        robotGroup.add(earGroupL);
+
+        const earGroupR = earGroupL.clone();
+        earGroupR.position.x = 1.18;
+        earGroupR.children[1].position.x = 0.11;
+        robotGroup.add(earGroupR);
+
+        const ringGeom = new THREE.TorusGeometry(1.9, 0.11, 20, 64);
+        ringGeom.scale(1.3, 0.82, 0.1);
+        const ringMat = new THREE.MeshPhysicalMaterial({
+            color: 0xA8D5A7, transparent: true, opacity: 0.65,
+            transmission: 0.9, ior: 1.45, roughness: 0.05, thickness: 0.35, side: THREE.DoubleSide
+        });
+        ringMesh = new THREE.Mesh(ringGeom, ringMat);
+        ringMesh.rotation.x = Math.PI / 2.3;
+        ringMesh.rotation.y = -0.1;
+        mainGroup.add(ringMesh);
+    }
+
+    function createFlatBookWithMath() {
+        bookGroup = new THREE.Group();
+        bookGroup.position.set(0, -1.8, 0.2);
+        const bookWidth = 4.8, bookHeight = 3.2, pageThickness = 0.05;
+
+        const coverGeom = new THREE.BoxGeometry(bookWidth + 0.15, 0.08, bookHeight + 0.15);
+        const coverMat = new THREE.MeshPhysicalMaterial({ color: 0x2D3B2D, roughness: 0.3, metalness: 0.4 });
+        const cover = new THREE.Mesh(coverGeom, coverMat);
+        cover.position.y = -0.05; cover.receiveShadow = true;
+        bookGroup.add(cover);
+
+        leftPageCanvas = document.createElement('canvas');
+        leftPageCanvas.width = 1024; leftPageCanvas.height = 1024;
+        leftPageTexture = new THREE.CanvasTexture(leftPageCanvas);
+        rightPageCanvas = document.createElement('canvas');
+        rightPageCanvas.width = 1024; rightPageCanvas.height = 1024;
+        rightPageTexture = new THREE.CanvasTexture(rightPageCanvas);
+
+        drawPageTexture(leftPageCanvas, leftPageTexture, true, currentMathTopic);
+        drawPageTexture(rightPageCanvas, rightPageTexture, false, currentMathTopic);
+
+        const pageGeomL = new THREE.BoxGeometry(bookWidth / 2 - 0.04, pageThickness, bookHeight - 0.05);
+        const leftPageMat = new THREE.MeshStandardMaterial({ map: leftPageTexture, roughness: 0.9 });
+        const pageL = new THREE.Mesh(pageGeomL, leftPageMat);
+        pageL.position.set(-bookWidth / 4, 0, 0); pageL.rotation.z = 0.03; pageL.castShadow = true;
+        bookGroup.add(pageL);
+
+        const rightPageMat = new THREE.MeshStandardMaterial({ map: rightPageTexture, roughness: 0.9 });
+        const pageR = new THREE.Mesh(pageGeomL, rightPageMat);
+        pageR.position.set(bookWidth / 4, 0, 0); pageR.rotation.z = -0.03; pageR.castShadow = true;
+        bookGroup.add(pageR);
+
+        const spine = new THREE.Mesh(
+            new THREE.BoxGeometry(0.04, 0.04, bookHeight),
+            new THREE.MeshBasicMaterial({ color: 0x5B8C5A })
+        );
+        spine.position.set(0, 0.01, 0);
+        bookGroup.add(spine);
+        mainGroup.add(bookGroup);
+    }
+
+    function drawPageTexture(canvas, texture, isLeftPage, data) {
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        ctx.fillStyle = '#fdfbf7'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(91, 140, 90, 0.06)';
+        ctx.lineWidth = 1.5;
+        const step = 40;
+        for (let x = 0; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        for (let y = 0; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+        ctx.strokeStyle = 'rgba(91, 140, 90, 0.15)'; ctx.lineWidth = 3;
+        if (isLeftPage) { ctx.beginPath(); ctx.moveTo(80, 0); ctx.lineTo(80, h); ctx.stroke(); }
+        else { ctx.beginPath(); ctx.moveTo(w - 80, 0); ctx.lineTo(w - 80, h); ctx.stroke(); }
+
+        ctx.fillStyle = '#3D3226';
+        ctx.font = "bold 42px 'Courier New', monospace";
+        if (isLeftPage) {
+            ctx.fillText(data.title, 120, 120);
+            ctx.font = "italic 32px 'Times New Roman'";
+            ctx.fillText("1. Concept Exploration Study:", 120, 200);
+            ctx.font = "bold 40px 'Times New Roman'";
+            ctx.fillStyle = '#4E8E4D';
+            ctx.fillText(data.formula, 150, 280);
+            ctx.fillStyle = '#6B5E4F';
+            ctx.font = "30px 'Times New Roman'";
+            wrapText(ctx, data.explainLeft, 120, 380, 800, 48);
+            drawMiniGraph(ctx, 150, 720);
+        } else {
+            ctx.fillText("PART II: ACADEMIC DERIVATIVE", 100, 120);
+            ctx.font = "italic 32px 'Times New Roman'";
+            ctx.fillText("2. Neural & Computational Weights:", 100, 200);
+            ctx.fillStyle = '#6B5E4F';
+            ctx.font = "30px 'Times New Roman'";
+            wrapText(ctx, data.explainRight, 100, 280, 800, 48);
+            drawMiniNeuralNet(ctx, 200, 600);
+        }
+        texture.needsUpdate = true;
+    }
+
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+        const words = text.split(' ');
+        let line = '', currentY = y;
+        for (let n = 0; n < words.length; n++) {
+            let testLine = line + words[n] + ' ';
+            if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+                ctx.fillText(line, x, currentY);
+                line = words[n] + ' '; currentY += lineHeight;
+            } else { line = testLine; }
+        }
+        ctx.fillText(line, x, currentY);
+    }
+
+    function drawMiniGraph(ctx, tx, ty) {
+        ctx.save(); ctx.translate(tx, ty);
+        ctx.strokeStyle = '#6B5E4F'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(0, 150); ctx.lineTo(650, 150); ctx.moveTo(320, 10); ctx.lineTo(320, 160); ctx.stroke();
+        ctx.strokeStyle = '#5B8C5A'; ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let px = 10; px < 630; px++) {
+            const xVal = (px - 320) / 100;
+            const yVal = Math.exp(-xVal * xVal) * 110;
+            const py = 150 - yVal;
+            if (px === 10) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke(); ctx.restore();
+    }
+
+    function drawMiniNeuralNet(ctx, tx, ty) {
+        ctx.save(); ctx.translate(tx, ty);
+        const l1 = [[0, 60], [0, 140], [0, 220]];
+        const l2 = [[180, 30], [180, 110], [180, 190], [180, 270]];
+        const l3 = [[360, 100], [360, 180]];
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(91, 140, 90, 0.18)';
+        l1.forEach(p1 => l2.forEach(p2 => { ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke(); }));
+        ctx.strokeStyle = 'rgba(78, 142, 77, 0.18)';
+        l2.forEach(p2 => l3.forEach(p3 => { ctx.beginPath(); ctx.moveTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]); ctx.stroke(); }));
+        const drawNode = (pos, color) => {
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = color; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(pos[0], pos[1], 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        };
+        l1.forEach(p => drawNode(p, '#5B8C5A'));
+        l2.forEach(p => drawNode(p, '#4E8E4D'));
+        l3.forEach(p => drawNode(p, '#3D6B3C'));
+        ctx.restore();
+    }
+
+    function createKnowledgeCubes() {
+        spawnAcrylicCube("Aa", -1.9, 1.4, 0.7, 0);
+        spawnAcrylicCube("√x", -2.1, 0.1, 0.8, 1);
+        spawnAcrylicCube("📊", 1.9, -0.1, 0.7, 2);
+    }
+
+    function spawnAcrylicCube(symbol, x, y, z, index) {
+        const cubeSize = 0.46;
+        const cubeGeom = new THREE.BoxGeometry(cubeSize, cubeSize, cubeSize);
+        const cubeMat = new THREE.MeshPhysicalMaterial({
+            color: 0x5B8C5A, transparent: true, opacity: 0.35,
+            transmission: 0.95, ior: 1.5, thickness: 0.2, roughness: 0.05, clearcoat: 1.0
+        });
+        const parentCube = new THREE.Mesh(cubeGeom, cubeMat);
+        parentCube.position.set(x, y, z); parentCube.castShadow = true;
+        const edges = new THREE.EdgesGeometry(cubeGeom);
+        const lineMat = new THREE.LineBasicMaterial({ color: 0x5B8C5A });
+        parentCube.add(new THREE.LineSegments(edges, lineMat));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 128; canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        ctx.shadowColor = '#5B8C5A'; ctx.shadowBlur = 10;
+        ctx.font = "bold 56px sans-serif"; ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(symbol, 64, 64);
+        const texture = new THREE.CanvasTexture(canvas);
+        const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true, opacity: 0.95 });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.scale.set(0.35, 0.35, 1);
+        parentCube.add(sprite);
+        mainGroup.add(parentCube);
+
+        floatingCubes.push({ mesh: parentCube, originalY: y, offset: Math.random() * Math.PI * 2, weight: 0.9 + Math.random() * 0.3 });
+    }
+
+    function drawRobotFace(faceType) {
+        if (!faceContext) return;
+        const ctx = faceContext, w = faceCanvas.width, h = faceCanvas.height;
+        ctx.fillStyle = '#051208'; ctx.fillRect(0, 0, w, h);
+        if (faceType === 'blank') { faceTexture.needsUpdate = true; return; }
+
+        ctx.strokeStyle = 'rgba(91, 140, 90, 0.06)'; ctx.lineWidth = 1.5;
+        const step = 16;
+        for (let x = 0; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        for (let y = 0; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+        ctx.shadowColor = '#5B8C5A'; ctx.shadowBlur = 24; ctx.fillStyle = '#ffffff';
+
+        if (faceType === 'wink') {
+            drawRoundRect(ctx, 150, 75, 40, 70, 15);
+            ctx.beginPath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+            ctx.arc(342, 110, 24, Math.PI, Math.PI * 2, false); ctx.stroke();
+        } else if (faceType === 'smile') {
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(170, 115, 24, Math.PI, Math.PI * 2, false); ctx.stroke();
+            ctx.beginPath(); ctx.arc(342, 115, 24, Math.PI, Math.PI * 2, false); ctx.stroke();
+        } else if (faceType === 'geek') {
+            drawRoundRect(ctx, 135, 90, 68, 42, 12);
+            drawRoundRect(ctx, 309, 90, 68, 42, 12);
+            ctx.fillRect(203, 108, 106, 8);
+        } else if (faceType === 'think') {
+            drawRoundRect(ctx, 150, 115, 40, 20, 10);
+            drawRoundRect(ctx, 322, 75, 40, 70, 15);
+            ctx.beginPath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+            ctx.moveTo(140, 80); ctx.lineTo(200, 72); ctx.stroke();
+        } else if (faceType === 'love') {
+            ctx.shadowColor = '#f43f5e'; ctx.fillStyle = '#f43f5e';
+            drawHeart(ctx, 170, 105, 38); drawHeart(ctx, 342, 105, 38);
+        }
+
+        ctx.shadowColor = faceType === 'love' ? '#f43f5e' : '#5B8C5A';
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(256, 170, faceType === 'love' ? 24 : 20, 0.08, Math.PI - 0.08, false); ctx.stroke();
+        faceTexture.needsUpdate = true;
+    }
+
+    function drawRoundRect(ctx, x, y, width, height, radius) {
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + width - radius, y);
+        ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+        ctx.lineTo(x + width, y + height - radius);
+        ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+        ctx.lineTo(x + radius, y + height);
+        ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath(); ctx.fill();
+    }
+
+    function drawHeart(ctx, dX, dY, size) {
+        ctx.save(); ctx.translate(dX, dY);
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(-size / 2, -size / 2, -size, -size / 6, 0, size * 0.7);
+        ctx.bezierCurveTo(size, -size / 6, size / 2, -size / 2, 0, 0);
+        ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+
+    function triggerRandomFace() {
+        let nextFace = activeFace;
+        while (nextFace === activeFace) nextFace = faceList[Math.floor(Math.random() * faceList.length)];
+        drawRobotFace('blank');
+        setTimeout(() => { activeFace = nextFace; drawRobotFace(activeFace); }, 150);
+    }
+
+    function animateLoop() {
+        window._auth3dAnimId = requestAnimationFrame(animateLoop);
+        const elapsed = clock.getElapsedTime();
+        controls.update();
+
+        const pulseCycle = elapsed * 1.5;
+        const floatFactor = Math.sin(pulseCycle);
+        robotGroup.position.y = 0.75 + floatFactor * 0.14;
+        robotGroup.rotation.y = Math.cos(elapsed * 0.25) * 0.05;
+
+        if (spotGlow && spotGlow.intensity < 20) {
+            spotGlow.intensity = 12 + Math.sin(pulseCycle * 2) * 3;
+        }
+
+        floatingCubes.forEach(cube => {
+            const floatY = (elapsed * 1.1 * cube.weight) + cube.offset;
+            cube.mesh.position.y = cube.originalY + Math.sin(floatY) * 0.15;
+            cube.mesh.rotation.y += 0.006;
+            cube.mesh.rotation.x += 0.003;
+        });
+
+        if (ringMesh) ringMesh.rotation.z -= 0.0012;
+        if (starsParticles) starsParticles.rotation.y = elapsed * 0.008;
+        mainGroup.rotation.y = elapsed * 0.05;
+        renderer.render(scene, camera);
+    }
+
+    function setupResize() {
+        window.addEventListener('resize', () => {
+            const rect = container.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+            const w = rect.width || 560;
+            const h = rect.height || 500;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        });
+    }
+
+    init();
+};
+</script>
 <script src="app.js"></script>
 </body>
 </html>

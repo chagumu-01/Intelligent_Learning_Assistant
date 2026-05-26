@@ -782,6 +782,18 @@ const app = createApp({
             if (profileForm.darkMode) document.body.classList.add('theme-dark');
         });
 
+        // Watch for auth view to show 3D scene
+        const showAuthView = computed(() => !isLoggedIn.value && !authChecking.value);
+        watch([isLoggedIn, authChecking], async () => {
+            await nextTick();
+            if (!isLoggedIn.value && !authChecking.value) {
+                // 等待 Vue 渲染完成后初始化 3D 场景
+                setTimeout(() => {
+                    if (window.initAuth3DScene) window.initAuth3DScene();
+                }, 200);
+            }
+        });
+
         // Watch mistakes for chart updates
         watch(mistakes, () => {
             nextTick(() => renderMistakeCharts());
