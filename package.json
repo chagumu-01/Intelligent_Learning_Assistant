@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "build:icons": "node scripts/build-lucide-icons.mjs"
+  },
+  "dependencies": {
+    "lucide": "^1.16.0",
+    "lucide-react": "^1.16.0"
+  }
+}

@@ -31,6 +31,9 @@
     --transition: 0.25s ease;
     --sidebar-w: 260px;
     --sidebar-collapsed-w: 68px;
+    --icon-color: #6B8E6B;
+    --icon-hover-bg: rgba(107, 142, 107, 0.14);
+    --icon-size: 20px;
 }
 
 /* ===== Dark Theme（夜间模式） ===== */
@@ -129,7 +132,7 @@ html, body {
     flex-shrink: 0;
 }
 
-.sidebar-toggle:hover { background: var(--bg-hover); }
+.sidebar-toggle:hover { background: var(--icon-hover-bg); }
 
 .sidebar-nav {
     flex: 1;
@@ -155,7 +158,7 @@ html, body {
 }
 
 .sidebar-nav a:hover {
-    background: var(--bg-hover);
+    background: var(--icon-hover-bg);
     color: var(--text);
     transform: translateX(3px);
 }
@@ -166,7 +169,20 @@ html, body {
     font-weight: 600;
 }
 
-.nav-icon { font-size: 18px; flex-shrink: 0; width: 24px; text-align: center; }
+.nav-icon {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    transition: background var(--transition);
+}
+
+.sidebar-nav a.active .nav-icon .lucide-icon-wrap {
+    background: rgba(107, 142, 107, 0.18);
+}
 
 .sidebar-footer {
     padding: 16px;
@@ -285,15 +301,19 @@ html, body {
 }
 
 .stat-icon {
-    font-size: 32px;
     flex-shrink: 0;
-    width: 48px;
-    height: 48px;
+    width: 40px;
+    height: 40px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--primary-light);
+    background: var(--icon-hover-bg);
     border-radius: var(--radius-sm);
+    transition: background var(--transition);
+}
+
+.stat-card:hover .stat-icon {
+    background: rgba(107, 142, 107, 0.22);
 }
 
 .stat-body { flex: 1; min-width: 0; }
@@ -379,6 +399,15 @@ html, body {
     padding: 14px;
     font-size: 14px;
     font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background var(--transition);
+}
+
+.shortcut-btn:hover {
+    background: var(--icon-hover-bg);
 }
 
 /* Activity List */
@@ -591,7 +620,7 @@ textarea { resize: vertical; min-height: 60px; }
     font-family: inherit;
 }
 
-.input-tabs button:hover { background: var(--bg-hover); }
+.input-tabs button:hover { background: var(--icon-hover-bg); }
 
 .input-tabs button.active {
     background: var(--primary-light);
@@ -1522,6 +1551,142 @@ textarea { resize: vertical; min-height: 60px; }
 .confirm-ok.primary:hover { background: var(--primary-dark); }
 .confirm-ok.danger { background: var(--danger); }
 .confirm-ok.danger:hover { background: #E04345; }
+
+/* ===== Lucide Icon System（与 lucide-react 同源） ===== */
+.lucide-icon-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    flex-shrink: 0;
+    border-radius: var(--radius-sm);
+    transition: background var(--transition);
+}
+
+.lucide-icon-wrap:hover {
+    background: var(--icon-hover-bg);
+}
+
+.lucide-icon {
+    width: var(--icon-size);
+    height: var(--icon-size);
+    display: block;
+    flex-shrink: 0;
+}
+
+.lucide-icon.lucide-filled {
+    fill: var(--icon-color);
+}
+
+/* 内联标题/按钮中的图标：悬停时浅绿底 */
+h3 .lucide-icon-wrap,
+.btn .lucide-icon-wrap,
+.tip-label .lucide-icon-wrap,
+.sidebar-logout .lucide-icon-wrap,
+.result-actions .btn .lucide-icon-wrap {
+    width: 28px;
+    height: 28px;
+}
+
+.home-card h3 .lucide-icon-wrap {
+    margin-right: 4px;
+}
+
+.brand-icon,
+.auth-logo-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.brand-icon .lucide-icon-wrap,
+.auth-logo-icon .lucide-icon-wrap {
+    width: 36px;
+    height: 36px;
+}
+
+.brand-icon .lucide-icon-wrap:hover,
+.auth-logo-icon .lucide-icon-wrap:hover {
+    background: var(--icon-hover-bg);
+}
+
+.user-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--icon-hover-bg);
+}
+
+.user-avatar .lucide-icon-wrap:hover {
+    background: rgba(107, 142, 107, 0.22);
+}
+
+.sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+}
+
+.sidebar-toggle .lucide-icon-wrap:hover {
+    background: var(--icon-hover-bg);
+}
+
+.camera-icon .lucide-icon-wrap,
+.voice-icon .lucide-icon-wrap {
+    width: 44px;
+    height: 44px;
+    margin-bottom: 8px;
+}
+
+.confirm-icon .lucide-icon-wrap {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 12px;
+}
+
+.voice-status.listening .lucide-icon {
+    stroke: var(--danger);
+}
+
+.voice-status.listening .lucide-icon.lucide-filled {
+    fill: var(--danger);
+}
+
+/* AI 连接状态 */
+.ai-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.ai-status.connected {
+    background: var(--icon-hover-bg);
+    color: var(--primary-dark);
+}
+
+.ai-status.disconnected {
+    background: rgba(250, 173, 20, 0.12);
+    color: var(--text);
+}
+
+.ai-status-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ai-status-icon .lucide-icon-wrap:hover {
+    background: transparent;
+}
 
 /* ===== Responsive ===== */
 @media (max-width: 1100px) {

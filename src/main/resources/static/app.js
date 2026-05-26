@@ -1,5 +1,8 @@
 const { createApp, ref, reactive, computed, watch, nextTick, onMounted } = Vue;
 
+/* Lucide 图标（与 lucide-react 同源，见 lucide-icons.js / npm run build:icons） */
+const I = window.LucideIcons || {};
+
 const app = createApp({
     setup() {
         /* ========== Auth State ========== */
@@ -62,12 +65,12 @@ const app = createApp({
         };
 
         const navItems = [
-            { id: 'home', icon: '🏠', label: '首页' },
-            { id: 'solve', icon: '💡', label: 'AI解题' },
-            { id: 'summary', icon: '📝', label: '文本摘要' },
-            { id: 'mistakes', icon: '📕', label: '错题本' },
-            { id: 'report', icon: '📊', label: '学习报告' },
-            { id: 'profile', icon: '⚙️', label: '个人中心' }
+            { id: 'home', icon: I.home, label: '首页' },
+            { id: 'solve', icon: I.brain, label: 'AI解题' },
+            { id: 'summary', icon: I.fileText, label: '文本摘要' },
+            { id: 'mistakes', icon: I.bookOpen, label: '错题本' },
+            { id: 'report', icon: I.chartBar, label: '学习报告' },
+            { id: 'profile', icon: I.user, label: '个人中心' }
         ];
 
         // Dashboard
@@ -322,19 +325,26 @@ const app = createApp({
         };
 
         const getStatIcon = (title) => {
-            if (title.includes('时长')) return '⏱️';
-            if (title.includes('解题')) return '📝';
-            if (title.includes('摘要')) return '📄';
-            if (title.includes('错题')) return '📕';
-            return '📊';
+            if (title.includes('时长')) return I.clock;
+            if (title.includes('解题')) return I.pen;
+            if (title.includes('摘要')) return I.fileText;
+            if (title.includes('错题')) return I.bookOpen;
+            if (title.includes('报告')) return I.chartBar;
+            return I.target;
         };
 
         const getActionIcon = (act) => {
-            if (act.includes('解题')) return '💡';
-            if (act.includes('摘要')) return '📝';
-            if (act.includes('错题')) return '📕';
-            if (act.includes('报告')) return '📊';
-            return '🚀';
+            if (act.includes('解题')) return I.brain;
+            if (act.includes('摘要')) return I.fileText;
+            if (act.includes('错题')) return I.bookOpen;
+            if (act.includes('报告')) return I.chartBar;
+            return I.rocket;
+        };
+
+        const getSubjectIcon = (subject) => {
+            if (subject === '物理') return I.atom;
+            if (subject === '化学') return I.flask;
+            return I.math;
         };
 
         const quickSolve = async () => {
@@ -800,6 +810,8 @@ const app = createApp({
         }, { deep: true });
 
         return {
+            /* Icons */
+            I,
             /* Auth */
             isLoggedIn, authPage, authUsername, authPassword, authPasswordConfirm, authEmail,
             authChecking, authLoading, authError, currentUser,
@@ -817,7 +829,7 @@ const app = createApp({
             reasonChart, topicChart,
             report, masteryChart,
             planGoal, planWeakPoint, planDays, planGenerating, currentPlan,
-            navigate, showToast, loadDashboard, getStatIcon, getActionIcon, quickSolve,
+            navigate, showToast, loadDashboard, getStatIcon, getActionIcon, getSubjectIcon, quickSolve,
             handleSolve, handleImageUpload, startCamera, handleImageSolve,
             toggleVoice, handleVoiceSolve,
             sendFollowUp,
