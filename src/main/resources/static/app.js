@@ -121,6 +121,8 @@ const app = createApp({
         const summarizing = ref(false);
         const summaryResult = ref(null);
         const summaryActiveTab = ref('standard');
+        const summaryPdfFileName = ref('');
+        const pdfParsing = ref(false);
 
         // Mistakes
         const mistakes = ref([]);
@@ -589,6 +591,50 @@ const app = createApp({
         };
 
         /* --- Summary --- */
+        const handlePdfUpload = async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+                showToast('请选择PDF文件');
+                return;
+            }
+            summaryPdfFileName.value = file.name;
+            pdfParsing.value = true;
+            summaryText.value = '';
+            try {
+                // 设置 PDF.js worker
+                if (typeof pdfjsLib !== 'undefined') {
+                    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                }
+                const arrayBuffer = await file.arrayBuffer();
+                const pdfDoc = await (typeof pdfjsLib !== 'undefined'
+                    ? pdfjsLib.getDocument({ data: arrayBuffer }).promise
+                    : window.pdfjsLib.getDocument({ data: arrayBuffer }).promise);
+                let fullText = '';
+                for (let i = 1; i <= pdfDoc.numPages; i++) {
+                    const page = await pdfDoc.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map(item => item.str).join(' ');
+                    fullText += pageText + '\n';
+                }
+                summaryText.value = fullText.trim();
+                showToast(`PDF解析成功，共${pdfDoc.numPages}页，已提取文本`);
+            } catch (err) {
+                console.error('PDF解析失败:', err);
+                summaryText.value = '';
+                showToast('PDF解析失败，请检查文件是否损坏或加密');
+                removePdfFile();
+            } finally {
+                pdfParsing.value = false;
+                e.target.value = ''; // 重置input以允许重复选择同一文件
+            }
+        };
+
+        const removePdfFile = () => {
+            summaryPdfFileName.value = '';
+            summaryText.value = '';
+        };
+
         const handleSummary = async () => {
             if (!summaryText.value.trim()) { showToast('请输入需要摘要的文本'); return; }
             summarizing.value = true;
@@ -721,7 +767,7 @@ const app = createApp({
             const confirmed = await showConfirm('确定删除这道错题吗？删除后不可恢复。', '删除确认', 'danger');
             if (!confirmed) return;
             try {
-                await api('/api/mistakes', { method: 'DELETE', body: JSON.stringify({ id }) });
+                await api('/api/mistakes/' + id, { method: 'DELETE' });
                 showToast('已删除');
                 await loadMistakes();
             } catch (e) { /* handled */ }
@@ -976,6 +1022,8 @@ const app = createApp({
             isListening, voiceText, voiceSupported,
             followUpText, followUpMessages,
             summarySourceType, summaryLevel, summaryText, summarizing, summaryResult, summaryActiveTab, summaryStreaming,
+            summaryPdfFileName, pdfParsing,
+            handlePdfUpload, removePdfFile,
             mistakes, showAddMistake, mistakeFilterSubject, mistakeFilterKeyword, filteredMistakes, newMistake,
             reasonChart, topicChart,
             report, masteryChart,

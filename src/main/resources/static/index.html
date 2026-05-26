@@ -9,6 +9,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
 <div id="app">
@@ -374,6 +375,7 @@
                 <div class="form-row">
                     <select v-model="summarySourceType">
                         <option value="text">粘贴文本</option>
+                        <option value="pdf">上传PDF</option>
                     </select>
                     <select v-model="summaryLevel">
                         <option value="simple">极简版（要点提炼）</option>
@@ -381,10 +383,30 @@
                         <option value="detailed">详细版（完整梳理）</option>
                     </select>
                 </div>
-                <textarea v-model="summaryText"
+                <!-- 文本输入模式 -->
+                <textarea v-if="summarySourceType === 'text'" v-model="summaryText"
                           placeholder="在此粘贴需要总结的文本内容，支持长文本..."
                           rows="8"></textarea>
-                <button class="btn primary large" @click="handleSummary" :disabled="summarizing">
+                <!-- PDF 上传模式 -->
+                <div v-else class="pdf-upload-area" :class="{ 'has-file': summaryPdfFileName }" @click="$refs.pdfFileInput.click()">
+                    <input type="file" accept=".pdf,application/pdf" @change="handlePdfUpload"
+                           ref="pdfFileInput" style="display:none">
+                    <div class="pdf-upload-placeholder">
+                        <span v-html="I.upload"></span>
+                        <span v-if="!summaryPdfFileName">点击或拖拽上传 PDF 文件</span>
+                        <div v-else class="pdf-file-info">
+                            <span class="pdf-file-icon" v-html="I.fileText"></span>
+                            <span class="pdf-file-name">{{ summaryPdfFileName }}</span>
+                            <button class="btn ghost small pdf-remove-btn" @click.stop="removePdfFile" v-html="I.x"></button>
+                        </div>
+                        <p class="pdf-upload-hint">支持 .pdf 格式，文件将在浏览器本地解析</p>
+                    </div>
+                    <div v-if="pdfParsing" class="pdf-parsing-overlay">
+                        <div class="loading-spinner"></div>
+                        <p>正在解析PDF文档，请稍候...</p>
+                    </div>
+                </div>
+                <button class="btn primary large" @click="handleSummary" :disabled="summarizing || (summarySourceType === 'pdf' && !summaryText.trim())">
                     {{ summarizing ? '摘要生成中...' : '生成摘要' }}
                 </button>
             </div>
