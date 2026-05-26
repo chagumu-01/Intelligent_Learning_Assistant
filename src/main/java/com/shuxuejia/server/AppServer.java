@@ -1,5 +1,6 @@
 package com.shuxuejia.server;
 
+import com.shuxuejia.service.CozeChatHandler;
 import com.shuxuejia.service.LearningAssistantService;
 import com.shuxuejia.service.UserService;
 import com.shuxuejia.store.AppStateStore;
@@ -26,6 +27,7 @@ public class AppServer {
         this.server = HttpServer.create(new InetSocketAddress(port), 0);
         AppStateStore store = new AppStateStore();
         LearningAssistantService service = new LearningAssistantService(store);
+        CozeChatHandler cozeHandler = new CozeChatHandler(service, store);
 
         // Health check
         server.createContext("/api/health", exchange -> writeJson(exchange, 200, service.health()));
@@ -118,6 +120,67 @@ public class AppServer {
         server.createContext("/api/mindmap", exchange -> {
             if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
                 writeJson(exchange, 200, service.generateMindMap(readBodyMap(exchange)));
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        // ========== 扣子 Coze 代理（密钥仅存服务端） ==========
+        server.createContext("/api/coze/status", exchange -> {
+            if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, cozeHandler.connectionStatus());
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        server.createContext("/api/coze/config", exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 204, null);
+                return;
+            }
+            if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, cozeHandler.config());
+            } else {
+                writeMethodNotAllowed(exchange);
+            }
+        });
+
+        server.createContext("/api/coze/token", exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 204, null);
+                return;
+            }
+            if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())
+                    && !"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeMethodNotAllowed(exchange);
+                return;
+            }
+            try {
+                writeJson(exchange, 200, cozeHandler.token());
+            } catch (IOException e) {
+                Map<String, Object> err = new HashMap<>();
+                err.put("code", 1);
+                err.put("msg", e.getMessage());
+                writeJson(exchange, 500, err);
+            }
+        });
+
+        server.createContext("/api/coze/chat/stream", exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 204, null);
+                return;
+            }
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeMethodNotAllowed(exchange);
+                return;
+            }
+            cozeHandler.handleStream(exchange, readBodyMap(exchange));
+        });
+
+        server.createContext("/api/coze/report/analysis", exchange -> {
+            if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                writeJson(exchange, 200, service.getLastReportAnalysis());
             } else {
                 writeMethodNotAllowed(exchange);
             }
@@ -223,7 +286,8 @@ public class AppServer {
         System.out.println("===========================================");
         System.out.println("  基于AI的智能学习助手  v1.0");
         System.out.println("  http://localhost:8080");
-        System.out.println("  AI API: 设置环境变量 AI_API_KEY 启用AI能力");
+        System.out.println("  Coze: 设置环境变量 COZE_PAT_TOKEN 启用扣子 AI（推荐）");
+        System.out.println("  AI API: 或设置 AI_API_KEY 启用 OpenAI 兼容接口");
         System.out.println("===========================================");
     }
 

@@ -75,7 +75,12 @@ const app = createApp({
 
         // Dashboard
         const dashboard = reactive({ cards: [], quickActions: [], recentActivity: [], focusTips: [] });
-        const health = reactive({ aiEnabled: false });
+        const health = reactive({ aiEnabled: false, cozeEnabled: false, botId: '' });
+        const solveStreaming = ref(false);
+        const summaryStreaming = ref(false);
+        const reportAiText = ref('');
+        const reportAiLoading = ref(false);
+        let cozeWebClient = null;
 
         // Profile
         const profile = reactive({ name: '学习者', grade: '高一', goal: '', targetExamDate: '', bio: '', darkMode: false });
@@ -347,25 +352,42 @@ const app = createApp({
             return I.math;
         };
 
+        const runCozeStream = (payload, handlers) => {
+            if (!window.CozeClient || !health.cozeEnabled) {
+                return Promise.reject(new Error('Coze not enabled'));
+            }
+            return window.CozeClient.streamChat(payload, handlers);
+        };
+
+        const mergeSolveResult = (result, streamedAnswer) => {
+            if (result && result.error) {
+                showToast(result.error);
+                if (streamedAnswer) {
+                    return {
+                        answer: streamedAnswer,
+                        knowledgePoint: '',
+                        steps: [],
+                        pitfalls: [],
+                        similarTraining: [],
+                        encouragement: '',
+                        rawContent: streamedAnswer
+                    };
+                }
+                return null;
+            }
+            if (result && !result.answer && streamedAnswer) {
+                result.answer = streamedAnswer;
+            }
+            return result;
+        };
+
         const quickSolve = async () => {
             if (!quickQuestion.value.trim()) { showToast('请输入题目'); return; }
             solveSubject.value = quickSubject.value;
             solveQuestion.value = quickQuestion.value;
-            solving.value = true;
-            try {
-                solveResult.value = await api('/api/solve', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        subject: quickSubject.value,
-                        question: quickQuestion.value,
-                        expectation: '标准讲解',
-                        isCorrect: false,
-                        addMistake: true
-                    })
-                });
-                currentPage.value = 'solve';
-                quickQuestion.value = '';
-            } finally { solving.value = false; }
+            currentPage.value = 'solve';
+            await handleSolve();
+            quickQuestion.value = '';
         };
 
         /* --- Solve --- */
@@ -374,20 +396,55 @@ const app = createApp({
             solving.value = true;
             solveResult.value = null;
             followUpMessages.value = [];
+            const body = {
+                subject: solveSubject.value,
+                question: solveQuestion.value,
+                expectation: solveStyle.value,
+                inputType: 'text',
+                isCorrect: solveIsCorrect.value,
+                addMistake: solveAddMistake.value
+            };
             try {
-                solveResult.value = await api('/api/solve', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        subject: solveSubject.value,
-                        question: solveQuestion.value,
-                        expectation: solveStyle.value,
-                        inputType: 'text',
-                        isCorrect: solveIsCorrect.value,
-                        addMistake: solveAddMistake.value
-                    })
-                });
-                if (solveAddMistake.value) { showToast('已自动加入错题本'); }
-            } catch (e) { /* handled in api */ }
+                if (health.cozeEnabled) {
+                    solveStreaming.value = true;
+                    solveResult.value = {
+                        answer: '',
+                        knowledgePoint: '',
+                        steps: [],
+                        pitfalls: [],
+                        similarTraining: [],
+                        encouragement: ''
+                    };
+                    let streamed = '';
+                    await runCozeStream({ module: 'solve', ...body }, {
+                        onDelta: (chunk) => {
+                            streamed += chunk;
+                            solveResult.value.answer += chunk;
+                        },
+                        onDone: (result) => {
+                            const merged = mergeSolveResult(result, streamed);
+                            solveResult.value = merged;
+                            solveStreaming.value = false;
+                            if (merged && solveAddMistake.value) showToast('已自动加入错题本');
+                        },
+                        onError: (msg) => {
+                            solveStreaming.value = false;
+                            if (streamed) {
+                                solveResult.value = { answer: streamed, knowledgePoint: '', steps: [], pitfalls: [], similarTraining: [], encouragement: '', rawContent: streamed };
+                            } else {
+                                solveResult.value = null;
+                            }
+                            showToast(msg);
+                        }
+                    });
+                } else {
+                    solveResult.value = await api('/api/solve', {
+                        method: 'POST',
+                        body: JSON.stringify(body)
+                    });
+                    if (solveAddMistake.value) showToast('已自动加入错题本');
+                }
+            } catch (e) { solveStreaming.value = false; }
             finally { solving.value = false; }
         };
 
@@ -503,12 +560,31 @@ const app = createApp({
             if (!text) return;
             followUpMessages.value.push({ id: Date.now(), role: 'user', content: text });
             followUpText.value = '';
+            const assistantId = Date.now() + 1;
             try {
-                const data = await api('/api/chat', {
-                    method: 'POST',
-                    body: JSON.stringify({ message: text })
-                });
-                followUpMessages.value.push({ id: Date.now() + 1, role: 'assistant', content: data.reply });
+                if (health.cozeEnabled) {
+                    const assistantMsg = { id: assistantId, role: 'assistant', content: '', streaming: true };
+                    followUpMessages.value.push(assistantMsg);
+                    await runCozeStream({ module: 'solve', message: text, followUp: true }, {
+                        onDelta: (chunk) => {
+                            assistantMsg.content += chunk;
+                        },
+                        onDone: (result) => {
+                            assistantMsg.content = result.reply || assistantMsg.content;
+                            assistantMsg.streaming = false;
+                        },
+                        onError: (msg) => {
+                            assistantMsg.streaming = false;
+                            assistantMsg.content = msg;
+                        }
+                    });
+                } else {
+                    const data = await api('/api/chat', {
+                        method: 'POST',
+                        body: JSON.stringify({ message: text })
+                    });
+                    followUpMessages.value.push({ id: assistantId, role: 'assistant', content: data.reply });
+                }
             } catch (e) { /* error handled */ }
         };
 
@@ -517,16 +593,46 @@ const app = createApp({
             if (!summaryText.value.trim()) { showToast('请输入需要摘要的文本'); return; }
             summarizing.value = true;
             summaryResult.value = null;
+            const body = {
+                text: summaryText.value,
+                level: summaryLevel.value,
+                sourceType: summarySourceType.value
+            };
             try {
-                summaryResult.value = await api('/api/summaries', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        text: summaryText.value,
-                        level: summaryLevel.value,
-                        sourceType: summarySourceType.value
-                    })
-                });
-            } finally { summarizing.value = false; }
+                if (health.cozeEnabled) {
+                    summaryStreaming.value = true;
+                    summaryResult.value = {
+                        title: '摘要生成中...',
+                        simple: '',
+                        standard: '',
+                        detailed: '',
+                        keyPoints: []
+                    };
+                    await runCozeStream({ module: 'summary', ...body }, {
+                        onDelta: (chunk) => {
+                            const tab = summaryLevel.value;
+                            summaryResult.value[tab] = (summaryResult.value[tab] || '') + chunk;
+                            summaryResult.value.standard = (summaryResult.value.standard || '') + chunk;
+                        },
+                        onDone: (result) => {
+                            summaryResult.value = result;
+                            summaryStreaming.value = false;
+                        },
+                        onError: (msg) => {
+                            summaryStreaming.value = false;
+                            showToast(msg);
+                        }
+                    });
+                } else {
+                    summaryResult.value = await api('/api/summaries', {
+                        method: 'POST',
+                        body: JSON.stringify(body)
+                    });
+                }
+            } finally {
+                summarizing.value = false;
+                summaryStreaming.value = false;
+            }
         };
 
         const copySummary = (level) => {
@@ -683,9 +789,53 @@ const app = createApp({
             try {
                 const data = await api('/api/report');
                 Object.assign(report, data);
+                if (health.cozeEnabled) {
+                    try {
+                        const last = await api('/api/coze/report/analysis');
+                        if (last.analysis) reportAiText.value = last.analysis;
+                    } catch (e) { /* silent */ }
+                }
                 await nextTick();
                 renderMasteryChart();
             } catch (e) { /* silent */ }
+        };
+
+        const generateReportAi = async () => {
+            if (!health.cozeEnabled) {
+                showToast('请先配置 COZE_PAT_TOKEN');
+                return;
+            }
+            reportAiLoading.value = true;
+            reportAiText.value = '';
+            try {
+                await runCozeStream({ module: 'report', message: '' }, {
+                    onDelta: (chunk) => { reportAiText.value += chunk; },
+                    onDone: (result) => {
+                        reportAiText.value = result.analysis || reportAiText.value;
+                        reportAiLoading.value = false;
+                    },
+                    onError: (msg) => {
+                        showToast(msg);
+                        reportAiLoading.value = false;
+                    }
+                });
+            } catch (e) {
+                reportAiLoading.value = false;
+            }
+        };
+
+        const initCozeSdk = async () => {
+            if (!window.CozeClient || cozeWebClient) return;
+            try {
+                const cfg = await window.CozeClient.fetchConfig();
+                health.cozeEnabled = !!cfg.cozeEnabled;
+                health.botId = cfg.botId || '';
+                if (cfg.cozeEnabled && cfg.botId) {
+                    cozeWebClient = window.CozeClient.initWebChatSdk(cfg.botId);
+                }
+            } catch (e) {
+                console.warn('Coze SDK init skipped', e);
+            }
         };
 
         let masteryChartInstance = null;
@@ -788,6 +938,7 @@ const app = createApp({
             if (!isLoggedIn.value) return;
             await loadDashboard();
             await loadProfileData();
+            await initCozeSdk();
             initVoice();
             if (profileForm.darkMode) document.body.classList.add('theme-dark');
         });
@@ -819,12 +970,12 @@ const app = createApp({
             /* App */
             currentPage, sidebarCollapsed, greeting, dailyTip, toast, confirmDialog, handleConfirmOk, handleConfirmCancel, navItems,
             dashboard, health, profile, profileForm,
-            solveInputType, solveSubject, solveStyle, solveQuestion, solveIsCorrect, solveAddMistake, solving, solveResult,
+            solveInputType, solveSubject, solveStyle, solveQuestion, solveIsCorrect, solveAddMistake, solving, solveResult, solveStreaming,
             quickSubject, quickQuestion,
             capturedImage, fileInput, videoPreview, canvasPreview,
             isListening, voiceText, voiceSupported,
             followUpText, followUpMessages,
-            summarySourceType, summaryLevel, summaryText, summarizing, summaryResult, summaryActiveTab,
+            summarySourceType, summaryLevel, summaryText, summarizing, summaryResult, summaryActiveTab, summaryStreaming,
             mistakes, showAddMistake, mistakeFilterSubject, mistakeFilterKeyword, filteredMistakes, newMistake,
             reasonChart, topicChart,
             report, masteryChart,
@@ -836,7 +987,7 @@ const app = createApp({
             handleSummary, copySummary, exportSummary,
             copySolveResult,
             loadMistakes, filterMistakes, handleAddMistake, deleteMistake,
-            loadReport, getHeatColor, handleGeneratePlan,
+            loadReport, getHeatColor, handleGeneratePlan, generateReportAi, reportAiText, reportAiLoading,
             loadProfileData, saveProfile, applyTheme, confirmReset
         };
     }

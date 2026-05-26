@@ -29,7 +29,10 @@ public class LearningAssistantService {
         result.put("alive", true);
         result.put("service", "智能学习助手");
         result.put("time", timeFormat.format(new Date()));
-        result.put("aiEnabled", !API_KEY.isEmpty());
+        boolean cozeEnabled = CozeService.getInstance().isEnabled();
+        result.put("cozeEnabled", cozeEnabled);
+        result.put("botId", CozeService.getInstance().getBotId());
+        result.put("aiEnabled", cozeEnabled || !API_KEY.isEmpty());
         return result;
     }
 
@@ -136,7 +139,9 @@ public class LearningAssistantService {
         }
 
         Map<String, Object> result;
-        if (!API_KEY.isEmpty()) {
+        if (CozeService.getInstance().isEnabled()) {
+            result = cozeSolveSync(subject, question, expectation);
+        } else if (!API_KEY.isEmpty()) {
             result = aiSolve(subject, question, expectation);
         } else {
             result = ruleSolve(subject, question, expectation);
@@ -182,6 +187,8 @@ public class LearningAssistantService {
         Map<String, Object> result;
         if (text.trim().isEmpty()) {
             result = emptySummary();
+        } else if (CozeService.getInstance().isEnabled()) {
+            result = cozeSummarizeSync(text, level);
         } else if (!API_KEY.isEmpty()) {
             result = aiSummarize(text, level);
         } else {
@@ -303,7 +310,9 @@ public class LearningAssistantService {
         List<Map<String, Object>> chatHistory = list(state, "chatHistory");
 
         String reply;
-        if (!API_KEY.isEmpty()) {
+        if (CozeService.getInstance().isEnabled()) {
+            reply = cozeChatSync(message, "chat");
+        } else if (!API_KEY.isEmpty()) {
             reply = aiChat(message, chatHistory);
         } else {
             reply = ruleChat(message);
@@ -355,6 +364,246 @@ public class LearningAssistantService {
         result.put("topic", topic);
         result.put("mindMap", mindMap);
         return result;
+    }
+
+    /* ==============================
+     * Coze Integration (stream finalize + prompts)
+     * ============================== */
+
+    public String buildCozeSolvePrompt(String subject, String question, String expectation) {
+        return buildSolvePrompt(subject, question, expectation);
+    }
+
+    public String buildCozeSummaryPrompt(String text, String level) {
+        return buildSummaryPrompt(text, level);
+    }
+
+    @SuppressWarnings("unchecked")
+    public String buildCozeReportPrompt(Map<String, Object> body) {
+        Map<String, Object> state = store.readState();
+        Map<String, Object> stats = stats(state);
+        List<Map<String, Object>> mistakes = mistakes(state);
+        StringBuilder sb = new StringBuilder();
+        sb.append("你是一位学习规划师。请根据以下学习数据，生成一份「AI学习分析报告」，包含：\n");
+        sb.append("1. 整体学习状态评价\n");
+        sb.append("2. 薄弱知识点分析与原因\n");
+        sb.append("3. 未来一周可执行的学习建议（3-5条）\n");
+        sb.append("4. 鼓励性结语\n\n");
+        sb.append("数据：今日学习").append(stats.get("studyMinutes")).append("分钟；");
+        sb.append("累计解题").append(stats.get("solvedCount")).append("次；");
+        sb.append("摘要").append(stats.get("summaryCount")).append("次；");
+        sb.append("错题").append(stats.get("mistakeCount")).append("题。\n");
+        if (!mistakes.isEmpty()) {
+            sb.append("近期错题知识点：");
+            int limit = Math.min(5, mistakes.size());
+            for (int i = 0; i < limit; i++) {
+                sb.append(mistakes.get(i).get("knowledgePoint")).append("、");
+            }
+            sb.append("\n");
+        }
+        String extra = text(body.get("message"), "");
+        if (!extra.isEmpty()) {
+            sb.append("补充说明：").append(extra).append("\n");
+        }
+        return sb.toString();
+    }
+
+    public Map<String, Object> finalizeCozeSolve(Map<String, Object> request, String content) {
+        if (content == null || content.trim().isEmpty()) {
+            Map<String, Object> err = new LinkedHashMap<>();
+            err.put("error", "扣子未返回解题内容");
+            return err;
+        }
+        String subject = text(request.get("subject"), "数学");
+        String question = text(request.get("question"), text(request.get("message"), ""));
+        String expectation = text(request.get("expectation"), "标准讲解");
+        Map<String, Object> result = parseAIResponse(content, subject, question);
+        if (result.get("answer").toString().isEmpty()) {
+            result.put("answer", content.trim());
+        }
+        result.put("id", UUID.randomUUID().toString());
+        result.put("subject", subject);
+        result.put("question", question);
+        result.put("expectation", expectation);
+        result.put("createdAt", timeFormat.format(new Date()));
+        result.put("rawContent", content);
+
+        Map<String, Object> state = store.readState();
+        prependRecord(list(state, "solveHistory"), result);
+        incrementStats(state, "solvedCount", 1);
+        incrementStats(state, "studyMinutes", 12);
+        boolean isCorrect = Boolean.TRUE.equals(request.get("isCorrect"));
+        boolean addMistake = Boolean.TRUE.equals(request.get("addMistake"));
+        if (isCorrect) incrementStats(state, "correctCount", 1);
+        if (addMistake || !isCorrect) {
+            Map<String, Object> mistake = new LinkedHashMap<>();
+            mistake.put("id", UUID.randomUUID().toString());
+            mistake.put("subject", subject);
+            mistake.put("question", question);
+            mistake.put("analysis", text(result.get("answer"), ""));
+            mistake.put("knowledgePoint", text(result.get("knowledgePoint"), subject + "基础概念"));
+            mistake.put("reason", isCorrect ? "需要进一步巩固" : "答错题目");
+            mistake.put("source", "AI解题");
+            mistake.put("createdAt", timeFormat.format(new Date()));
+            prependRecord(list(state, "mistakes"), mistake);
+            refreshMistakeCount(stats(state), list(state, "mistakes").size());
+        }
+        store.writeState(state);
+        return result;
+    }
+
+    public Map<String, Object> finalizeCozeSummary(Map<String, Object> request, String content) {
+        if (content == null || content.trim().isEmpty()) {
+            Map<String, Object> err = new LinkedHashMap<>();
+            err.put("error", "扣子未返回摘要内容");
+            return err;
+        }
+        String level = text(request.get("level"), "standard");
+        String sourceType = text(request.get("sourceType"), "text");
+        Map<String, Object> result = parseSummaryResponse(content, level);
+        if (result.get("standard").toString().isEmpty() && !content.isEmpty()) {
+            result.put("standard", content);
+            result.put(level, content);
+        }
+        result.put("id", UUID.randomUUID().toString());
+        result.put("sourceType", sourceType);
+        result.put("level", level);
+        result.put("createdAt", timeFormat.format(new Date()));
+        result.put("rawContent", content);
+
+        Map<String, Object> state = store.readState();
+        prependRecord(list(state, "summaryHistory"), result);
+        incrementStats(state, "summaryCount", 1);
+        incrementStats(state, "studyMinutes", 8);
+        store.writeState(state);
+        return result;
+    }
+
+    public Map<String, Object> finalizeCozeReport(Map<String, Object> request, String content) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("analysis", content);
+        result.put("createdAt", timeFormat.format(new Date()));
+        Map<String, Object> state = store.readState();
+        state.put("lastReportAnalysis", result);
+        incrementStats(state, "studyMinutes", 5);
+        store.writeState(state);
+        return result;
+    }
+
+    public Map<String, Object> finalizeCozeChat(Map<String, Object> request, String content) {
+        String message = text(request.get("message"), "");
+        Map<String, Object> state = store.readState();
+        List<Map<String, Object>> chatHistory = list(state, "chatHistory");
+
+        Map<String, Object> userMsg = new LinkedHashMap<>();
+        userMsg.put("role", "user");
+        userMsg.put("content", message);
+        userMsg.put("time", timeFormat.format(new Date()));
+        chatHistory.add(userMsg);
+
+        Map<String, Object> assistantMsg = new LinkedHashMap<>();
+        assistantMsg.put("role", "assistant");
+        assistantMsg.put("content", content);
+        assistantMsg.put("time", timeFormat.format(new Date()));
+        chatHistory.add(assistantMsg);
+
+        if (chatHistory.size() > 50) {
+            chatHistory.subList(0, chatHistory.size() - 50).clear();
+        }
+        incrementStats(state, "studyMinutes", 5);
+        store.writeState(state);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("reply", content);
+        result.put("history", new ArrayList<>(chatHistory));
+        return result;
+    }
+
+    public Map<String, Object> getLastReportAnalysis() {
+        Map<String, Object> state = store.readState();
+        Object last = state.get("lastReportAnalysis");
+        if (last instanceof Map) {
+            return (Map<String, Object>) last;
+        }
+        return new LinkedHashMap<>();
+    }
+
+    private Map<String, Object> cozeSolveSync(String subject, String question, String expectation) {
+        String response = cozeChatSync(buildSolvePrompt(subject, question, expectation), "solve");
+        return parseAIResponse(response, subject, question);
+    }
+
+    private Map<String, Object> cozeSummarizeSync(String text, String level) {
+        String response = cozeChatSync(buildSummaryPrompt(text, level), "summary");
+        Map<String, Object> result = parseSummaryResponse(response, level);
+        if (result.get("standard").toString().isEmpty()) {
+            result.put("standard", response);
+            result.put(level, response);
+        }
+        return result;
+    }
+
+    private String cozeChatSync(String message, String module) {
+        final StringBuilder full = new StringBuilder();
+        final String[] error = new String[]{null};
+        CozeService.getInstance().chatStream("learning_user", getCozeSessionId(module), message,
+                new CozeService.StreamListener() {
+                    @Override
+                    public void onConversationId(String conversationId) {
+                        saveCozeSessionId(module, conversationId);
+                    }
+
+                    @Override
+                    public void onDelta(String text) {
+                        full.append(text);
+                    }
+
+                    @Override
+                    public void onComplete(String fullText, String conversationId) {
+                        if (conversationId != null) {
+                            saveCozeSessionId(module, conversationId);
+                        }
+                        if (full.length() == 0 && fullText != null) {
+                            full.append(fullText);
+                        }
+                    }
+
+                    @Override
+                    public void onError(String errMsg) {
+                        error[0] = errMsg;
+                    }
+                });
+        if (error[0] != null) {
+            return "扣子 AI 暂时不可用：" + error[0] + "。请检查服务端 COZE_PAT_TOKEN 配置。";
+        }
+        return full.length() > 0 ? full.toString() : "AI 暂无回复，请稍后重试。";
+    }
+
+    @SuppressWarnings("unchecked")
+    private String getCozeSessionId(String module) {
+        Map<String, Object> state = store.readState();
+        Object sessions = state.get("cozeSessions");
+        if (sessions instanceof Map) {
+            Object id = ((Map<String, Object>) sessions).get(module);
+            return id != null ? id.toString() : "";
+        }
+        return "";
+    }
+
+    @SuppressWarnings("unchecked")
+    private void saveCozeSessionId(String module, String conversationId) {
+        if (conversationId == null || conversationId.isEmpty()) return;
+        Map<String, Object> state = store.readState();
+        Map<String, Object> sessions;
+        Object existing = state.get("cozeSessions");
+        if (existing instanceof Map) {
+            sessions = new LinkedHashMap<>((Map<String, Object>) existing);
+        } else {
+            sessions = new LinkedHashMap<>();
+        }
+        sessions.put(module, conversationId);
+        state.put("cozeSessions", sessions);
+        store.writeState(state);
     }
 
     /* ==============================

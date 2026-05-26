@@ -295,6 +295,9 @@
             </div>
 
             <!-- Solve Result -->
+            <div v-if="solveResult && solveResult.error" class="solve-error-banner">
+                <span v-html="I.alert"></span> {{ solveResult.error }}
+            </div>
             <div v-if="solveResult" class="solve-result">
                 <div class="result-header">
                     <h2><span v-html="I.fileText"></span> 解题结果</h2>
@@ -311,7 +314,9 @@
 
                 <div class="result-section">
                     <h3><span v-html="I.brain"></span> 答案</h3>
-                    <div class="result-content">{{ solveResult.answer }}</div>
+                    <div class="result-content streaming-text" :class="{ 'is-streaming': solveStreaming }">
+                        {{ solveResult.answer }}<span class="typewriter-cursor" v-if="solveStreaming"></span>
+                    </div>
                 </div>
 
                 <div class="result-section" v-if="solveResult.steps && solveResult.steps.length">
@@ -346,7 +351,7 @@
                         <div class="chat-msg" v-for="msg in followUpMessages" :key="msg.id"
                              :class="msg.role === 'user' ? 'msg-user' : 'msg-ai'">
                             <div class="msg-role">{{ msg.role === 'user' ? '你' : 'AI' }}</div>
-                            <div class="msg-content">{{ msg.content }}</div>
+                            <div class="msg-content">{{ msg.content }}<span class="typewriter-cursor" v-if="msg.streaming"></span></div>
                         </div>
                     </div>
                     <div class="chat-input-row">
@@ -403,7 +408,9 @@
                 </div>
 
                 <div class="result-section">
-                    <div class="result-content">{{ summaryResult[summaryActiveTab] || summaryResult.standard || '暂无该版本摘要' }}</div>
+                    <div class="result-content streaming-text" :class="{ 'is-streaming': summaryStreaming }">
+                        {{ summaryResult[summaryActiveTab] || summaryResult.standard || (summaryStreaming ? '' : '暂无该版本摘要') }}<span class="typewriter-cursor" v-if="summaryStreaming"></span>
+                    </div>
                 </div>
 
                 <div class="result-section" v-if="summaryResult.keyPoints && summaryResult.keyPoints.length">
@@ -532,6 +539,19 @@
                 </div>
             </div>
 
+            <div class="report-card ai-report-card" v-if="health.cozeEnabled">
+                <div class="ai-report-header">
+                    <h3><span v-html="I.brain"></span> AI 学习分析</h3>
+                    <button class="btn primary small" @click="generateReportAi" :disabled="reportAiLoading">
+                        {{ reportAiLoading ? '分析生成中...' : '生成 AI 分析' }}
+                    </button>
+                </div>
+                <div class="result-content streaming-text report-ai-text" :class="{ 'is-streaming': reportAiLoading }">
+                    {{ reportAiText || '点击上方按钮，基于你的学习数据生成个性化分析报告。' }}
+                    <span class="typewriter-cursor" v-if="reportAiLoading"></span>
+                </div>
+            </div>
+
             <div class="report-grid">
                 <div class="report-card">
                     <h3><span v-html="I.chartBar"></span> 知识点热力图</h3>
@@ -643,9 +663,11 @@
                         <label>AI 状态</label>
                         <div class="ai-status" :class="{ connected: health.aiEnabled, disconnected: !health.aiEnabled }">
                             <span class="ai-status-icon" v-html="health.aiEnabled ? I.check : I.alert"></span>
-                            <span>{{ health.aiEnabled ? '已连接（AI大模型可用）' : '未配置 API Key（使用本地规则引擎）' }}</span>
+                            <span v-if="health.cozeEnabled">已连接扣子 Coze（Bot: {{ health.botId }}）</span>
+                            <span v-else-if="health.aiEnabled">已连接通用 AI API</span>
+                            <span v-else>未配置 AI（使用本地规则引擎）</span>
                         </div>
-                        <small>设置环境变量 AI_API_KEY 启用真实AI能力（支持DeepSeek、OpenAI等）</small>
+                        <small>推荐设置 <code>COZE_PAT_TOKEN</code>（密钥仅在后端）；或设置 <code>AI_API_KEY</code></small>
                     </div>
                 </div>
 
@@ -1213,7 +1235,9 @@ window.initAuth3DScene = function() {
     init();
 };
 </script>
+<script src="https://lf-cdn.coze.cn/obj/unpkg/flow-platform/chat-app-sdk/1.2.0-beta.19/libs/cn/index.js"></script>
 <script src="lucide-icons.js"></script>
+<script src="coze-client.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

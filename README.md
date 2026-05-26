@@ -30,23 +30,33 @@ java -jar target/learning-assistant.jar
 
 访问 http://localhost:8080
 
-### 启用 AI 大模型能力
+### 启用扣子 Coze AI（推荐）
 
-设置环境变量以接入真实的AI大模型（支持 DeepSeek、OpenAI 等）：
+在 [扣子开放平台](https://www.coze.cn) 创建 Bot 并获取 **PAT Token**，**切勿写入前端代码**，仅配置在服务端：
 
 ```bash
 # Windows PowerShell
+$env:COZE_PAT_TOKEN="pat_xxxxxxxx"
+$env:COZE_BOT_ID="7644162563051896859"
+
+# Linux / macOS
+export COZE_PAT_TOKEN="pat_xxxxxxxx"
+export COZE_BOT_ID="7644162563051896859"
+```
+
+- 前端仅通过 `/api/coze/config` 获取 `bot_id`
+- 鉴权 Token 由 `/api/coze/token` 后端代理签发
+- AI 解题 / 文本摘要 / 学习报告 支持 **流式打字机输出** 与 **多轮会话记忆**
+
+### 启用通用 AI API（可选）
+
+```bash
 $env:AI_API_KEY="your-api-key"
 $env:AI_API_URL="https://api.deepseek.com/v1/chat/completions"
 $env:AI_API_MODEL="deepseek-chat"
-
-# Linux / macOS
-export AI_API_KEY="your-api-key"
-export AI_API_URL="https://api.deepseek.com/v1/chat/completions"
-export AI_API_MODEL="deepseek-chat"
 ```
 
-不设置 API Key 时，系统会使用内置的规则引擎提供基础解答。
+未配置任何 AI 密钥时，系统使用内置规则引擎。
 
 ## 技术架构
 

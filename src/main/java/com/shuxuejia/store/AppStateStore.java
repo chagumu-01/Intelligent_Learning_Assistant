@@ -77,6 +77,7 @@ public class AppStateStore {
         defaults.put("summaryHistory", new ArrayList<Object>());
         defaults.put("plans", new ArrayList<Object>());
         defaults.put("chatHistory", new ArrayList<Object>());
+        defaults.put("cozeSessions", new LinkedHashMap<String, Object>());
         defaults.put("stats", createStats());
         return defaults;
     }

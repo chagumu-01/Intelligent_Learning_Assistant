@@ -689,6 +689,17 @@ textarea { resize: vertical; min-height: 60px; }
 .hint-text { font-size: 12px; color: var(--text-muted); }
 .error-hint { font-size: 12px; color: var(--danger); margin-top: 8px; }
 
+.solve-error-banner {
+    margin: 12px 0;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: #fff2f0;
+    border: 1px solid #ffccc7;
+    color: #cf1322;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
 /* ===== Solve Result ===== */
 .solve-result {
     background: var(--bg-card);
@@ -780,6 +791,47 @@ textarea { resize: vertical; min-height: 60px; }
 }
 
 /* Follow-up Chat */
+/* ===== Coze 流式打字机 ===== */
+.typewriter-cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    margin-left: 2px;
+    vertical-align: text-bottom;
+    background: var(--primary);
+    animation: cursor-blink 0.8s step-end infinite;
+}
+
+@keyframes cursor-blink {
+    50% { opacity: 0; }
+}
+
+.streaming-text.is-streaming {
+    min-height: 1.5em;
+}
+
+.ai-report-card {
+    margin-bottom: 20px;
+}
+
+.ai-report-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.ai-report-header h3 {
+    margin: 0;
+}
+
+.report-ai-text {
+    white-space: pre-wrap;
+    line-height: 1.7;
+    color: var(--text-secondary);
+}
+
 .followup-section {
     margin-top: 24px;
     padding-top: 20px;
