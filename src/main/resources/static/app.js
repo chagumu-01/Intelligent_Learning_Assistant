@@ -226,6 +226,8 @@ const app = createApp({
                     showToast('登录成功，欢迎回来！');
                     loadDashboard();
                     loadProfileData();
+                    initVoice();
+                    initCozeSdk();
                 } else {
                     authError.value = data.message || '登录失败';
                 }
@@ -272,6 +274,8 @@ const app = createApp({
                     showToast('注册成功！');
                     loadDashboard();
                     loadProfileData();
+                    initVoice();
+                    initCozeSdk();
                 } else {
                     authError.value = data.message || '注册失败';
                 }
@@ -519,43 +523,109 @@ const app = createApp({
         };
 
         /* --- Voice --- */
-        const initVoice = () => {
+        const isLocalhost = () => ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+
+        const isVoiceRuntimeSupported = () => {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (SpeechRecognition) {
-                voiceSupported.value = true;
-                recognition = new SpeechRecognition();
-                recognition.lang = 'zh-CN';
-                recognition.continuous = true;
-                recognition.interimResults = true;
-                recognition.onresult = (event) => {
-                    let transcript = '';
-                    for (let i = event.resultIndex; i < event.results.length; i++) {
-                        transcript += event.results[i][0].transcript;
-                    }
-                    voiceText.value = transcript;
-                };
-                recognition.onerror = (e) => {
-                    isListening.value = false;
-                    showToast('语音识别错误: ' + e.error);
-                };
-                recognition.onend = () => { isListening.value = false; };
-            }
+            return !!SpeechRecognition && (window.isSecureContext || isLocalhost());
         };
 
-        const toggleVoice = () => {
-            if (!recognition) return;
-            if (isListening.value) {
-                recognition.stop();
-                isListening.value = false;
-            } else {
-                voiceText.value = '';
-                recognition.start();
+        const voiceMessages = {
+            unsupported: '当前浏览器或访问地址不支持语音识别，请使用 Chrome/Edge 并通过 localhost 或 HTTPS 访问',
+            startFailed: '无法启动语音识别，请先在浏览器中允许麦克风权限',
+            noInput: '请先录音',
+            notAllowed: '麦克风权限被拒绝，请在浏览器设置中允许麦克风访问',
+            noSpeech: '没有检测到有效语音，请靠近麦克风后重试',
+            audioCapture: '未找到可用的麦克风设备',
+            network: '语音识别服务连接失败，请检查网络后重试',
+            aborted: '语音识别已中止',
+            language: '当前浏览器不支持中文语音识别',
+            service: '语音识别服务不可用，请使用 Chrome/Edge 并通过 HTTPS 或 localhost 访问',
+            grammar: '语音识别配置错误'
+        };
+
+        const initVoice = () => {
+            if (recognition) return true;
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                voiceSupported.value = false;
+                return false;
+            }
+            voiceSupported.value = window.isSecureContext || isLocalhost();
+            recognition = new SpeechRecognition();
+            recognition.lang = 'zh-CN';
+            recognition.continuous = false;
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+            recognition.onstart = () => {
                 isListening.value = true;
+            };
+            recognition.onresult = (event) => {
+                let transcript = '';
+                for (let i = 0; i < event.results.length; i++) {
+                    if (event.results[i] && event.results[i][0]) {
+                        transcript += event.results[i][0].transcript;
+                    }
+                }
+                voiceText.value = transcript.trim();
+            };
+            recognition.onerror = (e) => {
+                console.error('Speech recognition error:', e.error, e.message);
+                isListening.value = false;
+                const errorMessages = {
+                    'not-allowed': voiceMessages.notAllowed,
+                    'no-speech': voiceMessages.noSpeech,
+                    'audio-capture': voiceMessages.audioCapture,
+                    'network': voiceMessages.network,
+                    'aborted': voiceMessages.aborted,
+                    'language-not-supported': voiceMessages.language,
+                    'service-not-allowed': voiceMessages.service,
+                    'bad-grammar': voiceMessages.grammar
+                };
+                const msg = errorMessages[e.error] || ('语音识别错误: ' + e.error);
+                showToast(msg);
+            };
+            recognition.onend = () => {
+                isListening.value = false;
+            };
+            return true;
+        };
+
+        const toggleVoice = async () => {
+            if (!isVoiceRuntimeSupported() || !initVoice()) {
+                voiceSupported.value = false;
+                showToast(voiceMessages.unsupported);
+                return;
+            }
+            if (isListening.value) {
+                try { recognition.stop(); } catch (e) { /* ignore */ }
+                isListening.value = false;
+                return;
+            }
+            voiceText.value = '';
+            // 先同步获取麦克风权限，再启动语音识别（避免两个请求冲突）
+            try {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    stream.getTracks().forEach(track => track.stop());
+                }
+            } catch (permErr) {
+                console.error('Microphone permission denied:', permErr);
+                showToast(voiceMessages.notAllowed);
+                return;
+            }
+            // 权限已拿到，安全启动识别
+            try {
+                recognition.start();
+            } catch (e) {
+                console.error('Failed to start speech recognition:', e);
+                isListening.value = false;
+                showToast(voiceMessages.startFailed);
             }
         };
 
         const handleVoiceSolve = async () => {
-            if (!voiceText.value.trim()) { showToast('请先录音'); return; }
+            if (!voiceText.value.trim()) { showToast(voiceMessages.noInput); return; }
             solveQuestion.value = voiceText.value;
             await handleSolve();
         };

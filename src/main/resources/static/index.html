@@ -281,7 +281,7 @@
                         <button class="btn primary" @click="toggleVoice" :disabled="!voiceSupported">
                             {{ isListening ? '停止录音' : '开始录音' }}
                         </button>
-                        <p v-if="!voiceSupported" class="error-hint">您的浏览器不支持语音识别，请使用Chrome浏览器</p>
+                        <p v-if="!voiceSupported" class="error-hint">您的浏览器不支持语音识别，请使用Chrome/Edge浏览器并通过HTTPS或localhost访问</p>
                     </div>
                     <div class="form-row">
                         <select v-model="solveSubject">
