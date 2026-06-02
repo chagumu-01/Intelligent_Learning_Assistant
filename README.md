@@ -24,9 +24,7 @@
 
 ### 网页导航总览
 
-\[智能学习助手导航](https://royal-haze-72f6.chagumug.workers.dev/)
-
-
+[智能学习助手导航](https://royal-haze-72f6.chagumug.workers.dev/)
 
 ## 技术栈
 
