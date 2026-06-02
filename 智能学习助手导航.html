@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>智能学习助手项目展示</title>
+  <style>
+    :root {
+      --paper: #f4f3ef;
+      --ink: #1f2937;
+      --muted: #5e6775;
+      --line: #1d2733;
+      --panel: #dce9f5;
+      --card: #ffffff;
+      --accent: #c91f1f;
+      --nav-bg: rgba(255, 255, 255, 0.95);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(188, 214, 240, 0.6), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(243, 221, 189, 0.45), transparent 24%),
+        var(--paper);
+    }
+
+    body {
+      overflow: hidden;
+    }
+
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-top: 2px solid #000;
+      border-bottom: 2px solid #000;
+      background: var(--nav-bg);
+      backdrop-filter: blur(10px);
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 6px 10px;
+      cursor: pointer;
+      border-radius: 999px;
+    }
+
+    .nav-link.active {
+      background: #18212d;
+      color: #fff;
+    }
+
+    .viewport {
+      padding-top: 60px;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .slides {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.45s ease;
+    }
+
+    .slide {
+      width: 100%;
+      flex: 0 0 100%;
+      height: 100%;
+      overflow: auto;
+      padding: 20px 18px 96px;
+    }
+
+    .page {
+      max-width: 1580px;
+      margin: 0 auto;
+    }
+
+    .hero {
+      text-align: center;
+      padding: 22px 0 20px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 1px;
+    }
+
+    .hero p {
+      margin: 14px auto 0;
+      max-width: 980px;
+      font-size: 17px;
+      line-height: 1.7;
+      color: #334155;
+    }
+
+    .cover-box,
+    .panel-box {
+      border: 3px solid var(--line);
+      border-radius: 8px;
+      background: linear-gradient(180deg, #fdfefe 0%, #edf3f9 100%);
+      box-shadow: 0 14px 40px rgba(17, 24, 39, 0.08);
+    }
+
+    .cover-box {
+      padding: 42px 42px 34px;
+      min-height: 72vh;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .cover-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 10px 8px;
+    }
+
+    .cover-kicker {
+      display: inline-block;
+      padding: 6px 12px;
+      border: 2px solid var(--line);
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      background: #fff;
+      margin-bottom: 18px;
+    }
+
+    .cover-title {
+      margin: 0;
+      font-size: 52px;
+      line-height: 1.12;
+      font-weight: 900;
+    }
+
+    .cover-desc {
+      margin: 18px 0 0;
+      font-size: 18px;
+      line-height: 1.8;
+      color: #334155;
+    }
+
+    .cover-tags {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 22px;
+    }
+
+    .tag {
+      padding: 8px 14px;
+      border: 2px solid #4b5563;
+      border-radius: 999px;
+      background: #fff;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .cover-right {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      align-content: center;
+    }
+
+    .metric {
+      padding: 20px 16px;
+      border: 2px solid #606b78;
+      border-radius: 10px;
+      background: #fff;
+      min-height: 140px;
+    }
+
+    .metric .icon {
+      font-size: 32px;
+    }
+
+    .metric h3 {
+      margin: 10px 0 6px;
+      font-size: 18px;
+    }
+
+    .metric p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    .panel-box {
+      padding: 22px;
+    }
+
+    .grid-3,
+    .grid-2 {
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .grid-2 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .info-card {
+      background: #fff;
+      border: 2px solid #5b6775;
+      border-radius: 10px;
+      padding: 18px;
+    }
+
+    .info-card h3 {
+      margin: 0;
+      font-size: 20px;
+      display: inline-block;
+      padding-bottom: 4px;
+      border-bottom: 4px solid var(--accent);
+    }
+
+    .info-card p,
+    .info-card li {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #334155;
+    }
+
+    .info-card ul {
+      margin: 14px 0 0;
+      padding-left: 20px;
+    }
+
+    .board {
+      position: relative;
+      border: 3px solid var(--line);
+      border-radius: 6px;
+      background: linear-gradient(180deg, #eff4fa 0%, #eaf1f7 100%);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 52px 1fr 52px 1fr;
+      min-height: 680px;
+    }
+
+    .column {
+      padding: 14px 14px 18px;
+      background: var(--panel);
+      border-right: 3px solid var(--line);
+    }
+
+    .column:last-child {
+      border-right: 0;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f5f7fa;
+      border-right: 3px solid var(--line);
+      border-left: 3px solid var(--line);
+      font-size: 14px;
+      font-weight: 800;
+      color: #a31919;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      letter-spacing: 2px;
+    }
+
+    .divider.last {
+      border-right: 0;
+    }
+
+    .column-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 800;
+      margin-top: 6px;
+    }
+
+    .column-subtitle {
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 6px;
+      margin-bottom: 16px;
+    }
+
+    .dash {
+      border-top: 3px dashed #aeb8c5;
+      margin: 0 0 18px;
+    }
+
+    .card {
+      background: #fff;
+      border: 2px solid #515a66;
+      border-radius: 10px;
+      padding: 14px 14px 12px;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 800;
+      display: inline-block;
+      padding-bottom: 4px;
+      border-bottom: 4px solid var(--accent);
+    }
+
+    .card-subtitle {
+      margin-top: 10px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .icon-box {
+      margin: 14px 0 12px;
+      height: 66px;
+      border: 2px solid #7b8794;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #f5f8fc 0%, #eef3f8 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 38px;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    .arrow {
+      width: 0;
+      height: 0;
+      margin: 8px auto 10px;
+      border-left: 18px solid transparent;
+      border-right: 18px solid transparent;
+      border-top: 28px solid #d2272d;
+    }
+
+    .stack {
+      display: grid;
+    }
+
+    .arch {
+      display: grid;
+      grid-template-columns: 1fr 110px 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .arch-side {
+      background: #fff;
+      border: 2px solid #5c6774;
+      border-radius: 10px;
+      padding: 18px;
+    }
+
+    .arch-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+      font-weight: 900;
+      color: #b91c1c;
+    }
+
+    .arch-side h3,
+    .flow-step h3,
+    .highlight h3 {
+      margin: 0 0 10px;
+      font-size: 22px;
+    }
+
+    .arch-side ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    .arch-side li {
+      line-height: 1.7;
+      font-size: 15px;
+      color: #334155;
+    }
+
+    .flow-track {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .flow-step {
+      position: relative;
+      background: #fff;
+      border: 2px solid #5c6774;
+      border-radius: 10px;
+      padding: 16px 14px;
+      min-height: 160px;
+    }
+
+    .flow-step:not(:last-child)::after {
+      content: "→";
+      position: absolute;
+      right: -18px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 28px;
+      color: #b91c1c;
+      font-weight: 900;
+    }
+
+    .flow-step p,
+    .highlight p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #334155;
+    }
+
+    .highlight-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 10px;
+    }
+
+    .highlight {
+      background: linear-gradient(180deg, #ffffff 0%, #f3f7fb 100%);
+      border: 2px solid #5b6775;
+      border-radius: 12px;
+      padding: 18px 16px;
+      min-height: 220px;
+    }
+
+    .highlight .icon {
+      font-size: 34px;
+      margin-bottom: 10px;
+    }
+
+    .controls {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 10px;
+      backdrop-filter: blur(10px);
+    }
+
+    .controls button {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 14px;
+      background: #18212d;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .page-indicator {
+      min-width: 68px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    @media (max-width: 1280px) {
+      .cover-box,
+      .arch,
+      .grid-3,
+      .grid-2,
+      .highlight-grid,
+      .flow-track {
+        grid-template-columns: 1fr;
+      }
+
+      .board {
+        grid-template-columns: 1fr;
+      }
+
+      .divider,
+      .divider.last,
+      .column {
+        border: 0;
+      }
+
+      .divider {
+        writing-mode: horizontal-tb;
+        min-height: 52px;
+        border-top: 3px solid var(--line);
+        border-bottom: 3px solid var(--line);
+      }
+
+      .flow-step:not(:last-child)::after {
+        content: "↓";
+        right: 50%;
+        top: auto;
+        bottom: -26px;
+        transform: translateX(50%);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <button class="nav-link active" data-slide="0">封面</button>
+    <button class="nav-link" data-slide="1">概述</button>
+    <button class="nav-link" data-slide="2">六大核心能力图</button>
+    <button class="nav-link" data-slide="3">技术架构</button>
+    <button class="nav-link" data-slide="4">数据流</button>
+    <button class="nav-link" data-slide="5">亮点</button>
+  </div>
+
+  <div class="viewport">
+    <div class="slides" id="slides">
+      <section class="slide">
+        <div class="page">
+          <div class="cover-box">
+            <div class="cover-left">
+              <div class="cover-kicker">AGI 全栈开发课程项目</div>
+              <h1 class="cover-title">基于 AI 的<br>智能学习助手</h1>
+              <p class="cover-desc">一个面向学习场景的轻量 Web 应用，整合 AI 解题、文本摘要、错题管理、学习报告、计划生成与对话辅导，以低门槛交互完成从学习输入到复习闭环的完整支持。</p>
+              <div class="cover-tags">
+                <div class="tag">Vue 3</div>
+                <div class="tag">Java HttpServer</div>
+                <div class="tag">MySQL + JSON</div>
+                <div class="tag">Coze / OpenAI Compatible</div>
+              </div>
+            </div>
+            <div class="cover-right">
+              <div class="metric">
+                <div class="icon">🧠</div>
+                <h3>AI 解题</h3>
+                <p>支持多学科、多风格讲解，兼顾答案、思路、知识点与易错提醒。</p>
+              </div>
+              <div class="metric">
+                <div class="icon">📄</div>
+                <h3>智能摘要</h3>
+                <p>支持长文本与 PDF 提取，快速整理复习资料。</p>
+              </div>
+              <div class="metric">
+                <div class="icon">📈</div>
+                <h3>学习报告</h3>
+                <p>统计学习时长、解题次数与错题趋势，辅助自我分析。</p>
+              </div>
+              <div class="metric">
+                <div class="icon">🤖</div>
+                <h3>对话辅导</h3>
+                <p>通过连续追问形成更自然的学习陪伴体验。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="page">
+          <div class="hero">
+            <h1>项目概述</h1>
+            <p>围绕“提问、理解、纠错、复习、规划”五类典型学习行为，构建一个轻量、可本地运行、支持 AI 接入的学习助手平台。</p>
+          </div>
+          <div class="panel-box">
+            <div class="grid-3">
+              <article class="info-card">
+                <h3>项目定位</h3>
+                <p>面向中学生、大学生与自学备考人群，提供一站式学习辅助工具，而不是单点问答工具。</p>
+              </article>
+              <article class="info-card">
+                <h3>核心价值</h3>
+                <p>把零散学习过程整理成可沉淀、可追踪、可复习的结构化学习记录，帮助用户形成闭环提升。</p>
+              </article>
+              <article class="info-card">
+                <h3>交互特点</h3>
+                <p>支持文字、拍照、语音、PDF 四类输入方式，降低使用门槛，覆盖更多真实学习场景。</p>
+              </article>
+            </div>
+            <div class="grid-2" style="margin-top:16px;">
+              <article class="info-card">
+                <h3>业务模块</h3>
+                <ul>
+                  <li>AI 智能解题</li>
+                  <li>文本智能摘要</li>
+                  <li>错题本与薄弱点分析</li>
+                  <li>学习报告与学习计划</li>
+                  <li>AI 对话辅导与个人设置</li>
+                </ul>
+              </article>
+              <article class="info-card">
+                <h3>运行方式</h3>
+                <ul>
+                  <li>前端基于 Vue 3 和原生 JS</li>
+                  <li>后端基于 Java 8 内置 HttpServer</li>
+                  <li>MySQL 处理用户认证，本地 JSON 保存学习业务数据</li>
+                  <li>Coze 优先，OpenAI 兼容接口作为备用 AI 方案</li>
+                </ul>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="page">
+          <div class="hero">
+            <h1>智能学习助手 · 六大核心能力图</h1>
+            <p>学习输入 → AI 处理 → 结果输出，对应项目中的解题、摘要、错题、报告、计划与辅导能力。</p>
+          </div>
+          <div class="board">
+            <section class="column">
+              <div class="column-title">学习输入与采集</div>
+              <div class="column-subtitle">Input & Capture</div>
+              <div class="dash"></div>
+              <div class="stack">
+                <article class="card">
+                  <div class="card-title">1. AI 智能解题</div>
+                  <div class="card-subtitle">（文字 / 拍照 / 语音提问）</div>
+                  <div class="icon-box">🧠</div>
+                  <p>支持数学、物理、化学等学习场景，接收文本输入、题目拍照识别与语音提问，形成统一的问题理解入口。</p>
+                </article>
+                <div class="arrow"></div>
+                <article class="card">
+                  <div class="card-title">2. 文本智能摘要</div>
+                  <div class="card-subtitle">（长文本 / PDF 内容提取）</div>
+                  <div class="icon-box">📄</div>
+                  <p>支持粘贴学习材料或导入 PDF，抽取核心内容后生成极简版、标准版、详细版摘要，适合复习整理。</p>
+                </article>
+              </div>
+            </section>
+            <div class="divider">学习输入</div>
+            <section class="column">
+              <div class="column-title">智能分析与处理</div>
+              <div class="column-subtitle">Analyze & Generate</div>
+              <div class="dash"></div>
+              <div class="stack">
+                <article class="card">
+                  <div class="card-title">3. 错题本与薄弱点分析</div>
+                  <div class="card-subtitle">（自动收录 + 知识点归因）</div>
+                  <div class="icon-box">🔎</div>
+                  <p>自动沉淀解题过程中的错题，分析错误原因、知识点分布与重复薄弱项，帮助用户持续追踪学习漏洞。</p>
+                </article>
+                <div class="arrow"></div>
+                <article class="card">
+                  <div class="card-title">4. 学习报告与计划生成</div>
+                  <div class="card-subtitle">（统计可视化 + 个性安排）</div>
+                  <div class="icon-box">📈</div>
+                  <p>结合学习时长、解题次数、摘要记录与错题情况生成报告，并按目标和薄弱点输出每日学习计划。</p>
+                </article>
+              </div>
+            </section>
+            <div class="divider last">智能处理</div>
+            <section class="column">
+              <div class="column-title">结果呈现与学习闭环</div>
+              <div class="column-subtitle">Output & Experience</div>
+              <div class="dash"></div>
+              <div class="stack">
+                <article class="card">
+                  <div class="card-title">5. AI 对话辅导</div>
+                  <div class="card-subtitle">（追问讲解 + 学习陪伴）</div>
+                  <div class="icon-box">🤖</div>
+                  <p>提供连续对话能力，支持追问“为什么”“还有别的方法吗”，让系统更像一位可互动的学习辅导老师。</p>
+                </article>
+                <div class="arrow"></div>
+                <article class="card">
+                  <div class="card-title">6. 个性化体验与轻量部署</div>
+                  <div class="card-subtitle">（设置系统 + 前后端落地）</div>
+                  <div class="icon-box">⚙️</div>
+                  <p>支持深色模式、字体缩放、中英切换，并采用 Vue 3 + Java HttpServer + MySQL/JSON 的轻量方案完成落地。</p>
+                </article>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="page">
+          <div class="hero">
+            <h1>技术架构</h1>
+            <p>项目采用“轻前端 + 轻后端 + 混合存储 + 可切换 AI 接入”的结构，兼顾课程展示效果与本地运行成本。</p>
+          </div>
+          <div class="panel-box">
+            <div class="arch">
+              <div class="arch-side">
+                <h3>前端层</h3>
+                <ul>
+                  <li>Vue 3 负责页面状态与交互组织</li>
+                  <li>Chart.js 展示学习报告图表</li>
+                  <li>Three.js 构建登录页 3D 展示效果</li>
+                  <li>PDF.js 解析上传的 PDF 学习材料</li>
+                  <li>原生 HTML / CSS / JS 完成轻量页面实现</li>
+                </ul>
+              </div>
+              <div class="arch-arrow">⟷</div>
+              <div class="arch-side">
+                <h3>后端层</h3>
+                <ul>
+                  <li>Java 8 + HttpServer 提供 API 与静态资源服务</li>
+                  <li>LearningAssistantService 组织学习业务逻辑</li>
+                  <li>UserService 处理注册、登录、会话认证</li>
+                  <li>CozeService / ChatHandler 对接流式 AI 能力</li>
+                  <li>AppStateStore 与 DatabaseConfig 负责数据读写</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="page">
+          <div class="hero">
+            <h1>数据流与工作流程</h1>
+            <p>从学习输入到 AI 输出，再到记录沉淀与报告生成，项目形成了一条清晰的学习闭环链路。</p>
+          </div>
+          <div class="panel-box">
+            <div class="flow-track">
+              <article class="flow-step">
+                <h3>1. 用户输入</h3>
+                <p>用户通过文字、拍照、语音或 PDF 提交题目与学习材料。</p>
+              </article>
+              <article class="flow-step">
+                <h3>2. 内容解析</h3>
+                <p>前端完成 OCR / PDF 内容提取，后端统一整理请求结构。</p>
+              </article>
+              <article class="flow-step">
+                <h3>3. AI 生成</h3>
+                <p>优先走 Coze，失败或未配置时切换到 OpenAI 兼容接口。</p>
+              </article>
+              <article class="flow-step">
+                <h3>4. 数据沉淀</h3>
+                <p>错题、摘要、计划、聊天历史与统计信息写入 JSON 或数据库。</p>
+              </article>
+              <article class="flow-step">
+                <h3>5. 可视化输出</h3>
+                <p>生成学习报告、知识薄弱点、计划建议与连续学习反馈。</p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="page">
+          <div class="hero">
+            <h1>项目亮点</h1>
+            <p>不只是“能问答”的 AI 页面，而是一个兼顾输入方式、学习沉淀、分析反馈与展示效果的完整作品。</p>
+          </div>
+          <div class="panel-box">
+            <div class="highlight-grid">
+              <article class="highlight">
+                <div class="icon">🎯</div>
+                <h3>学习闭环完整</h3>
+                <p>从提问、摘要、错题记录，到报告生成与计划安排，业务链条完整，更符合真实学习过程。</p>
+              </article>
+              <article class="highlight">
+                <div class="icon">🧩</div>
+                <h3>多模态输入</h3>
+                <p>同时支持文字、拍照、语音与 PDF 场景，覆盖更广泛的学习材料输入方式。</p>
+              </article>
+              <article class="highlight">
+                <div class="icon">⚡</div>
+                <h3>轻量工程实现</h3>
+                <p>不依赖复杂框架栈，利用 Java 内置 HttpServer 与本地 JSON 即可完成主要流程。</p>
+              </article>
+              <article class="highlight">
+                <div class="icon">✨</div>
+                <h3>展示感强</h3>
+                <p>登录页 3D 效果、图表看板、分模块导航与翻页展示，适合课程项目答辩与演示。</p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button type="button" id="prevBtn">上一页</button>
+    <div class="page-indicator" id="pageIndicator">1 / 6</div>
+    <button type="button" id="nextBtn">下一页</button>
+  </div>
+
+  <script>
+    const slides = document.getElementById("slides");
+    const navLinks = Array.from(document.querySelectorAll(".nav-link"));
+    const indicator = document.getElementById("pageIndicator");
+    const total = navLinks.length;
+    let current = 0;
+
+    function renderSlide(index) {
+      current = Math.max(0, Math.min(index, total - 1));
+      slides.style.transform = `translateX(-${current * 100}%)`;
+      indicator.textContent = `${current + 1} / ${total}`;
+      navLinks.forEach((link, i) => {
+        link.classList.toggle("active", i === current);
+      });
+    }
+
+    navLinks.forEach((link) => {
+      link.addEventListener("click", () => renderSlide(Number(link.dataset.slide)));
+    });
+
+    document.getElementById("prevBtn").addEventListener("click", () => renderSlide(current - 1));
+    document.getElementById("nextBtn").addEventListener("click", () => renderSlide(current + 1));
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        renderSlide(current - 1);
+      }
+      if (event.key === "ArrowRight") {
+        renderSlide(current + 1);
+      }
+    });
+
+    renderSlide(0);
+  </script>
+</body>
+</html>
